@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/nexus/cron/prewarm",
+      "schedule": "0 5 * * *"
+    }
+  ]
+}

@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Nexus DS Kit — in Figma nachbauen</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --page: #05060f;
+    --accent: #219bef;
+    --accent-soft: #6bc4f5;
+    --accent-deep: #0d7ec7;
+    --secondary: #9b8af5;
+    --tertiary: #f472b6;
+    --error: #ff6b6b;
+    --on: #f4f6fb;
+    --on-var: #b8c0d4;
+    --glass: rgba(255,255,255,0.15);
+    --glass-strong: rgba(255,255,255,0.24);
+    --glass-soft: rgba(255,255,255,0.09);
+    --border: rgba(255,255,255,0.32);
+    --border-soft: rgba(255,255,255,0.18);
+    --font: Poppins, system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font);
+    background: #0a0c14;
+    color: var(--on);
+    display: flex;
+    min-height: 100vh;
+  }
+  nav {
+    width: 220px; flex-shrink: 0;
+    background: #080a12;
+    border-right: 1px solid var(--border-soft);
+    padding: 24px 16px;
+    position: sticky; top: 0; height: 100vh;
+  }
+  nav .logo { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+  nav .hint { font-size: 11px; color: var(--on-var); margin-bottom: 20px; line-height: 1.4; }
+  nav a {
+    display: block; padding: 8px 10px; border-radius: 8px;
+    font-size: 13px; color: var(--on-var); text-decoration: none; margin-bottom: 2px;
+  }
+  nav a:hover, nav a.active { background: var(--glass); color: var(--on); }
+  main { flex: 1; padding: 32px 40px 80px; max-width: 1100px; }
+
+  .page-title { font-size: 26px; font-weight: 700; margin-bottom: 6px; }
+  .page-sub { color: var(--on-var); font-size: 14px; margin-bottom: 28px; max-width: 560px; line-height: 1.5; }
+
+  section { margin-bottom: 48px; scroll-margin-top: 24px; }
+  .sec-label {
+    font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 14px;
+  }
+  .sec-title { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+  .sec-note { font-size: 12px; color: var(--on-var); margin-bottom: 16px; }
+
+  .figma-frame {
+    background: var(--page);
+    border: 1px solid var(--border-soft);
+    border-radius: 16px;
+    padding: 28px;
+    position: relative;
+  }
+  .figma-frame::before {
+    content: attr(data-frame);
+    position: absolute; top: -10px; left: 16px;
+    background: #1a1f32; border: 1px solid var(--border-soft);
+    font-size: 10px; color: var(--on-var); padding: 2px 8px; border-radius: 6px;
+  }
+
+  /* Colors */
+  .swatch-grid { display: flex; flex-wrap: wrap; gap: 12px; }
+  .swatch { width: 100px; }
+  .swatch .box {
+    height: 64px; border-radius: 12px; border: 1px solid var(--border-soft);
+    margin-bottom: 6px;
+  }
+  .swatch .name { font-size: 11px; font-weight: 600; }
+  .swatch .hex { font-size: 10px; color: var(--on-var); }
+
+  /* Type */
+  .type-item {
+    display: grid; grid-template-columns: 140px 1fr 160px;
+    gap: 12px; align-items: baseline;
+    padding: 12px 0; border-bottom: 1px solid var(--border-soft);
+  }
+  .type-item .meta { font-size: 11px; color: var(--on-var); }
+
+  /* Radius / space */
+  .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; }
+
+  /* Components */
+  .glass {
+    background: var(--glass);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(28px) saturate(1.9);
+    -webkit-backdrop-filter: blur(28px) saturate(1.9);
+    box-shadow: 0 10px 36px rgba(0,0,0,0.38), inset 0 1.5px 0 rgba(255,255,255,0.26);
+  }
+  .glass-strong { background: var(--glass-strong); }
+  .glass-soft { background: var(--glass-soft); border-color: var(--border-soft); }
+
+  /* HEADER / PILL BAR */
+  .pill-bar {
+    height: 52px; display: flex; align-items: center; gap: 6px;
+    padding: 0 8px 0 6px; border-radius: 9999px; max-width: 680px;
+  }
+  .icon-btn {
+    width: 40px; height: 40px; border-radius: 999px;
+    display: grid; place-items: center; font-size: 16px;
+    border: 1px solid var(--border-soft); background: var(--glass-soft);
+    flex-shrink: 0;
+  }
+  .icon-btn.brand {
+    background: linear-gradient(160deg, var(--accent-soft), var(--accent));
+    border: none; box-shadow: 0 10px 28px rgba(33,155,239,0.45); color: #fff;
+  }
+  .pill-title { flex: 1; font-size: 15px; font-weight: 600; padding-left: 4px; min-width: 0; }
+  .pill-title small { display: block; font-size: 11px; font-weight: 500; color: var(--on-var); }
+  .chip {
+    height: 32px; padding: 0 12px; border-radius: 999px;
+    font-size: 12px; font-weight: 600; color: var(--on-var);
+    display: inline-flex; align-items: center; gap: 4px;
+    border: 1px solid transparent; white-space: nowrap;
+  }
+  .chip.active {
+    background: rgba(33,155,239,0.28); color: #d6efff;
+    border-color: rgba(33,155,239,0.35);
+  }
+
+  .comp-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 16px;
+  }
+  .comp-card {
+    padding: 16px; border-radius: 20px;
+  }
+  .comp-card .label {
+    font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;
+    color: var(--on-var); margin-bottom: 12px;
+  }
+
+  .btn-primary {
+    height: 36px; padding: 0 18px; border: none; border-radius: 999px;
+    background: var(--accent); color: #fff; font: 600 13px var(--font);
+    box-shadow: 0 10px 28px rgba(33,155,239,0.45);
+  }
+  .btn-glass {
+    height: 36px; padding: 0 18px; border-radius: 999px;
+    background: var(--glass); border: 1px solid var(--border);
+    color: var(--on); font: 600 13px var(--font);
+  }
+
+  .source-chip {
+    display: inline-flex; align-items: center; height: 24px; padding: 0 10px;
+    border-radius: 999px; font-size: 11px; color: var(--on-var);
+    background: var(--glass-soft); border: 1px solid var(--border-soft);
+    margin: 2px;
+  }
+
+  .list-item {
+    display: flex; gap: 10px; padding: 10px; border-radius: 12px; margin-bottom: 6px;
+  }
+  .list-item.active { background: rgba(123,92,229,0.18); }
+  .thumb {
+    width: 48px; height: 48px; border-radius: 10px; flex-shrink: 0;
+    background: linear-gradient(135deg, var(--accent), var(--secondary));
+  }
+  .list-item .cat {
+    font-size: 9px; font-weight: 700; letter-spacing: 1.2px;
+    text-transform: uppercase; color: var(--accent-soft);
+  }
+  .list-item .txt { font-size: 12px; line-height: 1.35; margin-top: 2px; }
+
+  .story-card {
+    padding: 18px; border-radius: 24px; max-width: 320px;
+  }
+  .story-card h4 { font-size: 15px; font-weight: 700; margin-bottom: 8px; }
+  .story-card p { font-size: 13px; line-height: 1.55; color: rgba(255,255,255,0.75); margin-bottom: 14px; }
+
+  .bubble-row { display: flex; flex-wrap: wrap; gap: 16px; }
+  .bubble {
+    width: 72px; height: 72px; border-radius: 50%;
+    box-shadow: 0 0 20px rgba(33,155,239,0.35);
+    position: relative;
+  }
+  .bubble span {
+    position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%);
+    font-size: 10px; color: var(--on-var); white-space: nowrap;
+  }
+
+  .atm-bg {
+    background:
+      radial-gradient(ellipse 50% 40% at 15% 20%, rgba(91,45,255,0.5), transparent 55%),
+      radial-gradient(ellipse 45% 35% at 85% 15%, rgba(33,155,239,0.45), transparent 50%),
+      radial-gradient(ellipse 40% 40% at 70% 80%, rgba(224,64,251,0.3), transparent 55%),
+      var(--page);
+  }
+
+  .howto {
+    background: rgba(33,155,239,0.1);
+    border: 1px solid rgba(33,155,239,0.35);
+    border-radius: 16px; padding: 16px 18px;
+    font-size: 13px; line-height: 1.55; margin-bottom: 32px;
+  }
+  .howto strong { color: var(--accent-soft); }
+  .howto ol { margin: 8px 0 0 18px; }
+  .howto li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<nav>
+  <div class="logo">Nexus DS</div>
+  <div class="hint">So soll dein Figma-File aussehen — Seite für Seite nachbauen.</div>
+  <a href="#howto" class="active">Start</a>
+  <a href="#colors">Farben</a>
+  <a href="#type">Typografie</a>
+  <a href="#radius">Radius &amp; Space</a>
+  <a href="#glass">Glass</a>
+  <a href="#header">Header</a>
+  <a href="#buttons">Buttons &amp; Chips</a>
+  <a href="#cards">Cards</a>
+  <a href="#lists">Listen</a>
+  <a href="#bubbles">Bubbles</a>
+</nav>
+
+<main>
+  <h1 class="page-title">Nexus Design System</h1>
+  <p class="page-sub">
+    Tokens hast du schon. Jetzt baust du in Figma <strong>sichtbare Elemente</strong>:
+    Farben, Header, Buttons, Cards … als Components.
+  </p>
+
+  <div class="howto" id="howto">
+    <strong>In Figma jetzt so vorgehen</strong>
+    <ol>
+      <li>Neue Page anlegen: <strong>01 Foundations</strong></li>
+      <li>Frame <strong>Colors</strong> (Desktop, BG <code>#05060f</code>) — Swatches abmalen</li>
+      <li>Page <strong>02 Components</strong> — jedes Element unten als Component speichern</li>
+      <li>Fills an deine Tokens / Variables binden (nicht hardcoden)</li>
+      <li>Page <strong>03 Patterns</strong> — Header + Card zusammen als Screen</li>
+    </ol>
+  </div>
+
+  <!-- COLORS -->
+  <section id="colors">
+    <div class="sec-label">Foundations</div>
+    <div class="sec-title">Farben</div>
+    <div class="sec-note">In Figma: Color Styles oder Variables aus Tokens Studio</div>
+    <div class="figma-frame atm-bg" data-frame="Frame: Colors">
+      <div style="font-size:12px;color:var(--on-var);margin-bottom:12px;">Brand</div>
+      <div class="swatch-grid" id="brandColors"></div>
+      <div style="font-size:12px;color:var(--on-var);margin:20px 0 12px;">Semantic &amp; Surface</div>
+      <div class="swatch-grid" id="semColors"></div>
+      <div style="font-size:12px;color:var(--on-var);margin:20px 0 12px;">Glass</div>
+      <div class="swatch-grid" id="glassColors"></div>
+    </div>
+  </section>
+
+  <!-- TYPE -->
+  <section id="type">
+    <div class="sec-label">Foundations</div>
+    <div class="sec-title">Typografie · Poppins</div>
+    <div class="figma-frame" data-frame="Frame: Typography">
+      <div class="type-item">
+        <div class="meta">Kicker</div>
+        <div style="font-size:11px;font-weight:600;letter-spacing:2.5px;text-transform:uppercase;color:var(--accent)">Nexus Discover</div>
+        <div class="meta">11 · 600 · +2.5</div>
+      </div>
+      <div class="type-item">
+        <div class="meta">Body</div>
+        <div style="font-size:14px;line-height:20px">Fließtext für UI und Karten.</div>
+        <div class="meta">14 / 20 · 400</div>
+      </div>
+      <div class="type-item">
+        <div class="meta">Title sm</div>
+        <div style="font-size:16px;font-weight:600">Unterthema Titel</div>
+        <div class="meta">16 · 600</div>
+      </div>
+      <div class="type-item">
+        <div class="meta">Title md</div>
+        <div style="font-size:22px;font-weight:700">Themen im Orbit</div>
+        <div class="meta">22 · 700</div>
+      </div>
+      <div class="type-item">
+        <div class="meta">Display</div>
+        <div style="font-size:30px;font-weight:700">Nexus Journey</div>
+        <div class="meta">30 · 700</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RADIUS -->
+  <section id="radius">
+    <div class="sec-label">Foundations</div>
+    <div class="sec-title">Radius &amp; Spacing</div>
+    <div class="figma-frame" data-frame="Frame: Radius + Space">
+      <div class="row" id="radii"></div>
+      <div class="row" style="margin-top:24px" id="spaces"></div>
+    </div>
+  </section>
+
+  <!-- GLASS -->
+  <section id="glass">
+    <div class="sec-label">Foundations</div>
+    <div class="sec-title">Glass Material</div>
+    <div class="sec-note">Fill + Stroke 1px + Background blur ~28 + Shadow</div>
+    <div class="figma-frame atm-bg" data-frame="Frame: Glass">
+      <div class="row">
+        <div class="comp-card glass glass-soft" style="width:160px;min-height:100px">
+          <div class="label">Soft</div>
+          <div style="font-size:13px;font-weight:600">Panel soft</div>
+        </div>
+        <div class="comp-card glass" style="width:160px;min-height:100px">
+          <div class="label">Default</div>
+          <div style="font-size:13px;font-weight:600">Panel default</div>
+        </div>
+        <div class="comp-card glass glass-strong" style="width:160px;min-height:100px">
+          <div class="label">Strong</div>
+          <div style="font-size:13px;font-weight:600">Panel strong</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HEADER -->
+  <section id="header">
+    <div class="sec-label">Components</div>
+    <div class="sec-title">Header · Pill App Bar</div>
+    <div class="sec-note">Component: Höhe 52 · Radius full · Glass default · Top inset 12</div>
+    <div class="figma-frame atm-bg" data-frame="Component: Header / Pill Bar">
+      <div class="pill-bar glass" style="margin-bottom:20px">
+        <div class="icon-btn brand">◎</div>
+        <div class="pill-title">Nexus</div>
+        <div class="chip active">Themen</div>
+        <div class="chip">Info</div>
+        <div class="icon-btn">☀</div>
+      </div>
+      <div class="pill-bar glass glass-strong">
+        <div class="icon-btn">←</div>
+        <div class="pill-title">Story-Titel<small>Kategorie</small></div>
+        <div class="icon-btn">☀</div>
+        <div class="icon-btn" style="font-size:11px;font-weight:700">42%</div>
+      </div>
+      <p style="margin-top:14px;font-size:11px;color:var(--on-var)">
+        Variants: <strong style="color:var(--on)">Hub</strong> · <strong style="color:var(--on)">Story</strong> · <strong style="color:var(--on)">Scrolled</strong>
+      </p>
+    </div>
+  </section>
+
+  <!-- BUTTONS -->
+  <section id="buttons">
+    <div class="sec-label">Components</div>
+    <div class="sec-title">Buttons, Icon Buttons, Chips</div>
+    <div class="figma-frame atm-bg" data-frame="Component: Buttons + Chips">
+      <div class="comp-grid">
+        <div class="comp-card glass">
+          <div class="label">Icon button</div>
+          <div style="display:flex;gap:10px">
+            <div class="icon-btn brand">◎</div>
+            <div class="icon-btn">←</div>
+            <div class="icon-btn">☀</div>
+          </div>
+          <p style="font-size:11px;color:var(--on-var);margin-top:10px">40×40 · full radius</p>
+        </div>
+        <div class="comp-card glass">
+          <div class="label">CTA / Buttons</div>
+          <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-start">
+            <button class="btn-primary" type="button">Story starten</button>
+            <button class="btn-glass" type="button">Abbrechen</button>
+          </div>
+        </div>
+        <div class="comp-card glass">
+          <div class="label">Chips</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <div class="chip active">Aktiv</div>
+            <div class="chip" style="border-color:var(--border-soft)">Idle</div>
+          </div>
+          <div style="margin-top:12px">
+            <div class="label">Source chips</div>
+            <span class="source-chip">tagesschau</span>
+            <span class="source-chip">SPIEGEL</span>
+            <span class="source-chip">FAZ</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CARDS — real flip subtopic card from production CSS -->
+  <section id="cards">
+    <div class="sec-label">Components</div>
+    <div class="sec-title">Unterthemen-Karten (Flip) — wie in Production</div>
+    <div class="sec-note">
+      Nicht die generische Glass-Card: echte Specs aus <code>.nx-flip-card-*</code>
+      (Bild-Hintergrund, lila Aura, Back: violet border + CTA)
+    </div>
+    <div class="figma-frame atm-bg" data-frame="Component: Flip Subtopic Card">
+      <div class="row" style="align-items:stretch;gap:24px">
+        <!-- FRONT -->
+        <div style="width:280px;min-height:360px;border-radius:24px;overflow:hidden;position:relative;border:1px solid rgba(255,255,255,0.14);box-shadow:0 16px 40px rgba(0,0,0,0.5), inset 0 1.5px 0 rgba(255,255,255,0.25);background:linear-gradient(165deg,rgba(22,18,50,0.84),rgba(10,8,26,0.95));display:flex;flex-direction:column;justify-content:space-between;padding:22px">
+          <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 40%,rgba(123,92,229,0.25),transparent 60%);pointer-events:none"></div>
+          <div style="position:relative;display:flex;justify-content:space-between;align-items:center">
+            <span style="font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,0.75);background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.18);padding:4px 12px;border-radius:20px">01 · UNTERTHEMA</span>
+            <div style="width:34px;height:34px;border-radius:50%;background:rgba(123,92,229,0.22);border:1px solid rgba(140,120,255,0.4);display:grid;place-items:center;color:#7B5CE5;font-size:14px">↻</div>
+          </div>
+          <div style="position:relative;margin:auto 0">
+            <h3 style="font-size:22px;font-weight:800;line-height:1.3;letter-spacing:-0.4px;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,0.98)">Beispiel-Unterthema Titel</h3>
+          </div>
+          <div style="position:relative;display:flex;justify-content:space-between;padding-top:14px;border-top:1px solid rgba(255,255,255,0.1);font-size:11px;color:rgba(255,255,255,0.65);text-transform:uppercase;letter-spacing:0.5px">
+            <span>Umdrehen für Vorspann</span>
+            <span style="font-weight:600;opacity:0.75">Politik</span>
+          </div>
+          <div style="position:absolute;bottom:8px;left:12px;font-size:9px;color:var(--on-var)">FRONT · min-h 520 · r24</div>
+        </div>
+        <!-- BACK -->
+        <div style="width:280px;min-height:360px;border-radius:24px;overflow:hidden;position:relative;border:1px solid rgba(123,92,229,0.5);box-shadow:0 20px 50px rgba(0,0,0,0.65),0 0 35px rgba(123,92,229,0.25);background:linear-gradient(165deg,rgba(28,22,60,0.95),rgba(12,9,30,0.98));display:flex;flex-direction:column;justify-content:space-between;padding:22px 24px">
+          <div>
+            <h3 style="font-size:16.5px;font-weight:700;color:#fff;line-height:1.35;margin-bottom:10px">Beispiel-Unterthema Titel</h3>
+            <p style="font-size:13px;line-height:1.48;color:rgba(255,255,255,0.88);margin-bottom:14px">Vollständiger Vorspann aus dem Korpus — Einordnung und Fakten, ohne Abschneiden mitten im Satz.</p>
+            <div style="font-size:12px;color:rgba(255,255,255,0.88);display:flex;flex-direction:column;gap:6px">
+              <div>📰 News &amp; Faktencheck</div>
+              <div>📊 Infografiken &amp; Daten</div>
+              <div>✨ KI-kuratiertes Deep Briefing</div>
+            </div>
+          </div>
+          <a href="#" style="margin-top:16px;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;border-radius:999px;background:#7B5CE5;color:#fff;font-size:13px;font-weight:600;text-decoration:none;box-shadow:0 8px 24px rgba(123,92,229,0.45)">Story starten →</a>
+          <div style="position:absolute;bottom:8px;left:12px;font-size:9px;color:var(--on-var)">BACK · violet border · CTA #7B5CE5</div>
+        </div>
+      </div>
+      <p style="margin-top:16px;font-size:11px;color:var(--on-var);max-width:560px;line-height:1.45">
+        Accents: <strong style="color:#7B5CE5">#7B5CE5</strong> (icon/CTA) · Hover-Cyan <strong style="color:#00C8FF">#00C8FF</strong> ·
+        Front-Gradient dunkel-lila · Bild hinter Overlay (in Prod)
+      </p>
+    </div>
+  </section>
+
+  <!-- LISTS -->
+  <section id="lists">
+    <div class="sec-label">Components</div>
+    <div class="sec-title">Briefing / Listen-Item</div>
+    <div class="figma-frame atm-bg" data-frame="Component: List item">
+      <div class="glass" style="padding:14px;border-radius:20px;max-width:320px">
+        <div class="list-item active">
+          <div class="thumb"></div>
+          <div>
+            <div class="cat">Politik</div>
+            <div class="txt">Aktueller Aufhänger mit klarem Vorspann für die Story.</div>
+          </div>
+        </div>
+        <div class="list-item">
+          <div class="thumb" style="background:linear-gradient(135deg,#f472b6,#9b8af5)"></div>
+          <div>
+            <div class="cat">Gesellschaft</div>
+            <div class="txt">Zweiter Einstieg im selben Überthema.</div>
+          </div>
+        </div>
+      </div>
+      <p style="margin-top:12px;font-size:11px;color:var(--on-var)">Variants: idle · active</p>
+    </div>
+  </section>
+
+  <!-- BUBBLES — exact production glow palette -->
+  <section id="bubbles">
+    <div class="sec-label">Components</div>
+    <div class="sec-title">Hub Bubble-Farben (Production)</div>
+    <div class="sec-note">
+      Exakt aus <code>BUBBLE_GLOW_PALETTE</code> in <code>nexus.html</code> —
+      3D-Nebel mischt die Farbe (heller/dunkler), wirkt daher „flüssiger“ als flache Swatches.
+    </div>
+    <div class="figma-frame atm-bg" data-frame="Frame: Bubble palette (prod)">
+      <div class="bubble-row" id="bubbles"></div>
+      <p style="margin-top:28px;font-size:11px;color:var(--on-var);line-height:1.5;max-width:640px">
+        Mapping: Politik → sky · Tech → violet · Gesellschaft → pink · Science → emerald ·
+        Wirtschaft → amber · Klima → cyan · Trends → lavender · Kultur → peach (#ffc9a8)
+      </p>
+    </div>
+  </section>
+
+  <div class="howto">
+    <strong>Fertig, wenn in Figma unter Assets stehen:</strong>
+    Header · Icon button · Chip · CTA · Glass card · List item · Color styles · Text styles
+  </div>
+</main>
+
+<script>
+  const brand = [
+    ['accent','#219bef'],['accentSoft','#6bc4f5'],['accentDeep','#0d7ec7'],
+    ['secondary','#9b8af5'],['tertiary','#f472b6'],['pink','#f5a3c7'],
+    ['lavender','#c4b5fd'],['peach','#ffc9a8'],
+  ];
+  const sem = [
+    ['pageBase','#05060f'],['onSurface','#f4f6fb'],['onVariant','#b8c0d4'],
+    ['error','#ff6b6b'],['primary','#219bef'],['onPrimary','#ffffff'],
+  ];
+  const glass = [
+    ['glass/bg','rgba(255,255,255,0.15)'],
+    ['glass/strong','rgba(255,255,255,0.24)'],
+    ['glass/soft','rgba(255,255,255,0.09)'],
+    ['glass/border','rgba(255,255,255,0.32)'],
+  ];
+  function swatches(el, arr) {
+    document.getElementById(el).innerHTML = arr.map(([n,c]) => `
+      <div class="swatch">
+        <div class="box" style="background:${c}"></div>
+        <div class="name">${n}</div>
+        <div class="hex">${c}</div>
+      </div>`).join('');
+  }
+  swatches('brandColors', brand);
+  swatches('semColors', sem);
+  swatches('glassColors', glass);
+
+  const radii = [['xs',8],['sm',12],['md',16],['lg',20],['xl',24],['2xl',28],['3xl',32],['full',9999]];
+  document.getElementById('radii').innerHTML = radii.map(([n,r]) => `
+    <div style="text-align:center">
+      <div class="glass" style="width:56px;height:56px;border-radius:${r}px;margin-bottom:6px"></div>
+      <div style="font-size:10px;color:var(--on-var)">${n} · ${r === 9999 ? 'pill' : r}</div>
+    </div>`).join('');
+
+  const spaces = [4,8,12,16,20,24,32,40,48];
+  document.getElementById('spaces').innerHTML = spaces.map(s => `
+    <div style="text-align:center;font-size:10px;color:var(--on-var)">
+      <div style="width:12px;height:${s}px;background:var(--accent);border-radius:2px;margin:0 auto 4px"></div>
+      ${s}
+    </div>`).join('');
+
+  // Exact BUBBLE_GLOW_PALETTE from public/nexus/nexus.html
+  const bubbles = [
+    ['sky\n33,155,239','#219bef'],
+    ['violet\n155,138,245','#9b8af5'],
+    ['pink\n244,114,182','#f472b6'],
+    ['emerald\n52,211,153','#34d399'],
+    ['amber\n255,158,67','#ff9e43'],
+    ['cyan\n56,189,248','#38bdf8'],
+    ['coral\n248,113,113','#f87171'],
+    ['lavender\n196,181,253','#c4b5fd'],
+    ['peach\n255,201,168','#ffc9a8'],
+  ];
+  document.getElementById('bubbles').innerHTML = bubbles.map(([n,c]) => `
+    <div class="bubble" style="background:
+      radial-gradient(circle at 32% 28%, rgba(255,255,255,0.45), transparent 42%),
+      radial-gradient(circle at 70% 75%, rgba(0,0,0,0.35), transparent 55%),
+      ${c};
+      box-shadow:0 0 28px ${c}99, inset 0 -8px 20px rgba(0,0,0,0.25)">
+      <span style="white-space:pre;text-align:center;line-height:1.2">${n}</span>
+    </div>`).join('');
+</script>
+</body>
+</html>

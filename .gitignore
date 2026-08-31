@@ -1,0 +1,16 @@
+node_modules/
+.next/
+out/
+build/
+dist/
+
+# Never: the room's live state holds participant tokens
+room/server/data/
+*.log
+.env
+.env.local
+.env*.local
+
+.DS_Store
+tsconfig.tsbuildinfo
+~$*

@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=5" />
+  <meta name="theme-color" content="#1565c0" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="format-detection" content="telephone=no" />
+  <title>Nexus — News</title>
+  <script src="/nexus/js/theme-boot.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet" />
+  <link rel="stylesheet" href="/nexus/css/theme.css" />
+  <link rel="stylesheet" href="/nexus/css/nexus-ui.css" />
+</head>
+<body class="nx-md hub-app">
+
+<div id="nx-header"></div>
+<script src="/nexus/js/header.js"></script>
+
+<main class="hub-page" id="hubPage">
+  <!-- Compact portal masthead -->
+  <header class="portal-masthead enter">
+    <div class="portal-masthead-top">
+      <p class="portal-kicker">
+        <i class="material-symbols-rounded" translate="no">bolt</i>
+        Live aus dem Korpus
+      </p>
+      <button type="button" class="btn btn-tonal btn-sm portal-refresh" id="hubRefresh" aria-label="Trends aktualisieren">
+        <i class="material-symbols-rounded hub-refresh-icon" translate="no">autorenew</i>
+        <span class="hub-refresh-label portal-refresh-label">Aktualisieren</span>
+      </button>
+    </div>
+    <h1 class="portal-title">Heute für dich</h1>
+    <div class="portal-stats" id="hubStats" aria-live="polite">
+      <span class="portal-stat">Lädt …</span>
+    </div>
+    <div class="hub-linear-progress" id="hubProgress" hidden aria-hidden="true"></div>
+    <div class="hub-status" id="hubStatus" hidden role="status" aria-live="polite"></div>
+  </header>
+
+  <!-- Ressort chips (sticky on mobile) -->
+  <nav class="portal-chips" id="portalChips" aria-label="Rubriken" hidden>
+    <button type="button" class="portal-chip is-active" data-filter="all">Alles</button>
+    <button type="button" class="portal-chip" data-filter="trend">Trends</button>
+    <button type="button" class="portal-chip" data-filter="politik-welt">Politik</button>
+    <button type="button" class="portal-chip" data-filter="klima-umwelt">Klima</button>
+    <button type="button" class="portal-chip" data-filter="innovation-tech">Tech</button>
+    <button type="button" class="portal-chip" data-filter="gesellschaft">Gesellschaft</button>
+  </nav>
+
+  <div id="hubGrid" class="portal-feed enter enter-1">
+    <div class="portal-skeleton" aria-busy="true" aria-label="Lädt News">
+      <div class="portal-skel portal-skel-hero"></div>
+      <div class="portal-skel portal-skel-rail"></div>
+      <div class="portal-skel"></div>
+      <div class="portal-skel"></div>
+      <div class="portal-skel"></div>
+    </div>
+  </div>
+
+  <section class="hub-sources" id="hubSources" hidden>
+    <p class="hub-sources-title">
+      <i class="material-symbols-rounded" translate="no">newspaper</i>
+      Quellen im Korpus
+    </p>
+    <p class="hub-sources-body" id="hubSourcesBody"></p>
+  </section>
+
+  <section class="hub-about enter enter-2" id="hub-about">
+    <div class="hub-about-head">
+      <h2>So funktioniert Nexus</h2>
+      <p>Mehrere Portale → ein roter Faden → Story mit News, Daten, Kontext und Service.</p>
+    </div>
+    <div class="info-grid">
+      <article class="info-card">
+        <div class="info-card-icon"><i class="material-symbols-rounded" translate="no">hub</i></div>
+        <h3>Multi-Source</h3>
+        <p>Stories brauchen Belege aus mindestens zwei Portalen.</p>
+      </article>
+      <article class="info-card">
+        <div class="info-card-icon tonal-secondary"><i class="material-symbols-rounded" translate="no">touch_app</i></div>
+        <h3>Tippen & eintauchen</h3>
+        <p>Von der Karte zu Unterthemen und zur mehrschichtigen Story.</p>
+      </article>
+      <article class="info-card">
+        <div class="info-card-icon tonal-tertiary"><i class="material-symbols-rounded" translate="no">layers</i></div>
+        <h3>4 Ebenen</h3>
+        <p>News · Daten · Kontext · Service (Debatte optional).</p>
+      </article>
+    </div>
+  </section>
+</main>
+
+<!-- Mobile bottom nav (app shell) -->
+<nav class="portal-tabbar" aria-label="App-Navigation">
+  <a class="portal-tab is-active" href="/nexus" aria-current="page">
+    <i class="material-symbols-rounded" translate="no">home</i>
+    <span>Home</span>
+  </a>
+  <a class="portal-tab" href="#hub-stage" id="tabExplore">
+    <i class="material-symbols-rounded" translate="no">explore</i>
+    <span>Entdecken</span>
+  </a>
+  <a class="portal-tab" href="#hub-about">
+    <i class="material-symbols-rounded" translate="no">info</i>
+    <span>Über</span>
+  </a>
+</nav>
+
+<script type="module">
+  import { fetchBubbles, showError, clearLoading, formatSourceList, escapeHtml } from '/nexus/js/nexus-api.js';
+
+  const FIXED_DESC = {
+    'politik-welt': 'Demokratie, Wahlen, Europa und Weltgeschehen — eingeordnet statt nur Headline.',
+    'klima-umwelt': 'Hitze, Energie, Natur: was der Klimawandel für deinen Alltag heißt.',
+    'innovation-tech': 'KI, Gadgets, Digitales — was wirklich zählt und was Hype ist.',
+    'gesellschaft': 'Wohnen, Arbeit, Kultur und Debatten, die dich betreffen.',
+  };
+  const FIXED_ICONS = {
+    'politik-welt': 'public',
+    'klima-umwelt': 'eco',
+    'innovation-tech': 'memory',
+    'gesellschaft': 'groups',
+  };
+  const DYNAMIC_ICONS = {
+    'alltag-life': 'home',
+    'unterwegs': 'flight',
+    'pop-szene': 'music_note',
+    'gesellschaft-debatte': 'forum',
+  };
+
+  const grid = document.getElementById('hubGrid');
+  const stats = document.getElementById('hubStats');
+  const hubStatus = document.getElementById('hubStatus');
+  const hubProgress = document.getElementById('hubProgress');
+  const hubSources = document.getElementById('hubSources');
+  const hubSourcesBody = document.getElementById('hubSourcesBody');
+  const portalChips = document.getElementById('portalChips');
+
+  let allItems = { fixed: [], dynamic: [] };
+  let activeFilter = 'all';
+
+  function iconFor(item) {
+    if (item.type === 'fixed') return FIXED_ICONS[item.id] || 'category';
+    return DYNAMIC_ICONS[item.cluster] || 'local_fire_department';
+  }
+
+  function cleanEvidence(text) {
+    return String(text || '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .substring(0, 140);
+  }
+
+  function makeFixedHref(cat) {
+    const p = new URLSearchParams({
+      id: cat.id,
+      category: cat.label,
+      desc: cat.desc || FIXED_DESC[cat.id] || '',
+      tags: (cat.tags || []).join(','),
+    });
+    return '/nexus/category?' + p.toString();
+  }
+
+  function makeDynamicHref(tag) {
+    const p = new URLSearchParams({
+      id: tag.id,
+      category: tag.label,
+      tagId: tag.id,
+      desc: tag.reason || tag.teaser || `Aktuelles zu ${tag.label}`,
+      tags: tag.label,
+    });
+    return '/nexus/category?' + p.toString();
+  }
+
+  function setRefreshState(btn, state) {
+    if (!btn) return;
+    const icon = btn.querySelector('.hub-refresh-icon');
+    const label = btn.querySelector('.hub-refresh-label');
+    btn.disabled = state === 'loading';
+    btn.classList.toggle('is-loading', state === 'loading');
+    btn.classList.toggle('is-success', state === 'success');
+    btn.classList.toggle('is-error', state === 'error');
+    if (icon) {
+      icon.textContent =
+        state === 'loading' ? 'progress_activity'
+        : state === 'success' ? 'check_circle'
+        : state === 'error' ? 'error'
+        : 'autorenew';
+    }
+    if (label) {
+      label.textContent =
+        state === 'loading' ? 'Lädt…'
+        : state === 'success' ? 'Fertig'
+        : state === 'error' ? 'Fehler'
+        : 'Aktualisieren';
+    }
+    hubProgress.hidden = state !== 'loading';
+  }
+
+  function showStatus(message, kind = 'info') {
+    if (!message) {
+      hubStatus.hidden = true;
+      hubStatus.textContent = '';
+      hubStatus.className = 'hub-status';
+      return;
+    }
+    hubStatus.hidden = false;
+    hubStatus.className = `hub-status is-${kind}`;
+    hubStatus.textContent = message;
+  }
+
+  function renderStats({ corpusSize, sourceCount, fixedCount, dynamicCount }) {
+    stats.innerHTML = `
+      <span class="portal-stat"><strong>${corpusSize}</strong> Artikel</span>
+      <span class="portal-stat-dot" aria-hidden="true">·</span>
+      <span class="portal-stat"><strong>${sourceCount}</strong> Quellen</span>
+      <span class="portal-stat-dot" aria-hidden="true">·</span>
+      <span class="portal-stat"><strong>${dynamicCount}</strong> Trends</span>
+    `;
+  }
+
+  /** Safe CSS url() for background-image (escape quotes/backslashes). */
+  function cssUrl(url) {
+    if (!url) return '';
+    return String(url).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  }
+
+  /** Display title: story pitch first (journalistic), then label */
+  function displayTitle(item) {
+    return (item.pitch || item.label || '').trim();
+  }
+
+  function displayTeaser(item) {
+    if (item.pitch && item.teaser && item.teaser !== item.pitch) return item.teaser;
+    if (item.pitch && item.label && item.pitch !== item.label) return item.label;
+    return item.teaser || item.desc || '';
+  }
+
+  /** Rubrik-Label fürs Badge */
+  function rubricLabel(item) {
+    const raw = (item.label || item.clusterLabel || '').trim();
+    if (!raw) return item.type === 'dynamic' ? 'Trend' : 'Thema';
+    return raw.length > 28 ? raw.slice(0, 26) + '…' : raw;
+  }
+
+  /**
+   * Lead (16:9, volle Breite) + darunter nur 9:16-Portraits.
+   * Keine gemischten Spans neben dem Lead → keine Raster-Lücken.
+   */
+  function bentoSizes(count) {
+    const out = [];
+    for (let i = 0; i < count; i++) {
+      out.push(i === 0 ? 'lead' : 'portrait');
+    }
+    return out;
+  }
+
+  /** Bento-Kachel — 9:16 Portrait oder Lead/Wide */
+  function renderTile(item, size = 'portrait') {
+    const a = document.createElement('a');
+    a.href = item.href;
+    a.className =
+      'portal-tile size-' + size +
+      (item.type === 'dynamic' ? ' is-trend' : ' is-ressort') +
+      (item.imageUrl ? ' has-image' : '');
+    a.dataset.filterKey = item.type === 'dynamic' ? 'trend' : item.id;
+    a.dataset.bento = size;
+    a.setAttribute('role', 'listitem');
+
+    const title = displayTitle(item);
+    const teaser = displayTeaser(item);
+    const rubric = rubricLabel(item);
+    a.setAttribute('aria-label', `${rubric}: ${title}. Tippen zum Öffnen.`);
+
+    const mediaStyle = item.imageUrl
+      ? ` style="background-image:url('${cssUrl(item.imageUrl)}')"`
+      : '';
+
+    a.innerHTML = `
+      <span class="portal-tile-media" aria-hidden="true"${mediaStyle}></span>
+      <span class="portal-tile-body">
+        <span class="portal-badge${item.type === 'dynamic' ? ' portal-badge-hot' : ''}">
+          <i class="material-symbols-rounded" translate="no">${item.icon || 'article'}</i>
+          <span class="portal-badge-label">${escapeHtml(rubric)}</span>
+        </span>
+        <span class="portal-tile-title">${escapeHtml(title)}</span>
+        ${size === 'lead' && teaser && teaser !== title ? `<span class="portal-tile-teaser">${escapeHtml(teaser)}</span>` : ''}
+      </span>
+    `;
+    return a;
+  }
+
+  function applyFilter(filter) {
+    activeFilter = filter;
+    portalChips.querySelectorAll('.portal-chip').forEach((chip) => {
+      chip.classList.toggle('is-active', chip.dataset.filter === filter);
+    });
+
+    grid.querySelectorAll('[data-filter-key]').forEach((el) => {
+      const key = el.dataset.filterKey;
+      let show = true;
+      if (filter === 'all') show = true;
+      else if (filter === 'trend') show = key === 'trend';
+      else show = key === filter;
+      el.hidden = !show;
+    });
+  }
+
+  /**
+   * Bento mit 9:16-Cards: Stories zuerst, dann Ressorts.
+   */
+  function renderPortal(fixed, dynamic) {
+    grid.innerHTML = '';
+    portalChips.hidden = false;
+
+    const seenPitch = new Set();
+    const seenImg = new Set();
+    const dedupe = (items) => items.filter((it) => {
+      const p = (it.pitch || it.label || '').toLowerCase().replace(/\s+/g, ' ').slice(0, 80);
+      const img = (it.imageUrl || '').split('?')[0];
+      if (p && seenPitch.has(p)) return false;
+      if (img && seenImg.has(img)) return false;
+      if (p) seenPitch.add(p);
+      if (img) seenImg.add(img);
+      return true;
+    });
+
+    const ordered = dedupe([...dynamic, ...fixed]);
+    if (!ordered.length) return;
+
+    const sizes = bentoSizes(ordered.length);
+    const mosaic = document.createElement('div');
+    mosaic.className = 'portal-bento';
+    mosaic.id = 'hub-stage';
+    mosaic.setAttribute('role', 'list');
+
+    ordered.forEach((item, i) => {
+      mosaic.appendChild(renderTile(item, sizes[i]));
+    });
+
+    grid.appendChild(mosaic);
+    applyFilter(activeFilter);
+  }
+
+  function showSkeleton() {
+    grid.innerHTML = `
+      <div class="portal-skeleton portal-bento" aria-busy="true" aria-label="Lädt News">
+        <div class="portal-skel size-lead"></div>
+        <div class="portal-skel size-portrait"></div>
+        <div class="portal-skel size-portrait"></div>
+        <div class="portal-skel size-portrait"></div>
+        <div class="portal-skel size-portrait"></div>
+        <div class="portal-skel size-portrait"></div>
+        <div class="portal-skel size-portrait"></div>
+      </div>
+    `;
+  }
+
+  async function loadBubbles(refresh = false) {
+    const refreshBtn = document.getElementById('hubRefresh');
+
+    if (!refresh) {
+      showSkeleton();
+      showStatus('');
+      hubProgress.hidden = true;
+    } else {
+      setRefreshState(refreshBtn, 'loading');
+      showStatus('Trends werden neu kuratiert …', 'loading');
+      grid.classList.add('is-refreshing');
+    }
+
+    try {
+      const data = await fetchBubbles(refresh);
+      clearLoading();
+
+      const fixed = (data.fixed || []).map((b) => {
+        const pitch = cleanEvidence(b.pitch) || '';
+        const evidence = (b.evidence || []).map(cleanEvidence).filter(Boolean);
+        return {
+          id: b.id,
+          type: 'fixed',
+          label: b.label,
+          pitch,
+          desc: FIXED_DESC[b.id] || '',
+          // Ressort: Pitch-Headline als Teaser, sonst redaktionelle Kurzbeschreibung
+          teaser: pitch || evidence[0] || FIXED_DESC[b.id] || '',
+          count: b.count,
+          imageUrl: b.imageUrl || '',
+          imageTitle: b.imageTitle || '',
+          icon: iconFor({ ...b, type: 'fixed' }),
+          href: makeFixedHref(b),
+        };
+      });
+
+      const dynamic = (data.dynamic || []).map((b) => {
+        const evidence = (b.evidence || []).map(cleanEvidence).filter(Boolean);
+        const pitch = cleanEvidence(b.pitch) || evidence[0] || '';
+        const teaser = cleanEvidence(b.reason) || evidence[0] || `Warum das jetzt zählt: ${b.label}`;
+        return {
+          id: b.id,
+          type: 'dynamic',
+          label: b.label,
+          pitch,
+          teaser,
+          reason: b.reason,
+          count: b.count,
+          cluster: b.cluster,
+          clusterLabel: b.clusterLabel,
+          evidence,
+          imageUrl: b.imageUrl || '',
+          imageTitle: b.imageTitle || '',
+          icon: iconFor({ ...b, type: 'dynamic' }),
+          href: makeDynamicHref({ ...b, teaser: teaser || pitch }),
+        };
+      });
+
+      // Startseite voll dynamisch — feste Ressorts nicht mehr mischen
+      allItems = { fixed: [], dynamic };
+
+      renderStats({
+        corpusSize: data.corpusSize || 0,
+        sourceCount: data.sourceCount || 0,
+        fixedCount: 0,
+        dynamicCount: dynamic.length,
+      });
+
+      const sourceList = formatSourceList(data.sourceStats || {});
+      if (sourceList) {
+        hubSources.hidden = false;
+        hubSourcesBody.textContent = sourceList;
+      } else {
+        hubSources.hidden = true;
+      }
+
+      renderPortal(fixed, dynamic);
+
+      if (refresh) {
+        setRefreshState(document.getElementById('hubRefresh'), 'success');
+        showStatus(
+          dynamic.length
+            ? `Fertig — ${dynamic.length} Trends geladen`
+            : 'Aktualisiert, aber keine Trends gefunden.',
+          dynamic.length ? 'success' : 'warn'
+        );
+        setTimeout(() => {
+          setRefreshState(document.getElementById('hubRefresh'), 'idle');
+          showStatus('');
+        }, 2000);
+      } else {
+        showStatus('');
+      }
+    } catch (err) {
+      clearLoading();
+      if (refresh) {
+        setRefreshState(document.getElementById('hubRefresh'), 'error');
+        showStatus(err.message || 'Aktualisieren fehlgeschlagen.', 'error');
+        setTimeout(() => setRefreshState(document.getElementById('hubRefresh'), 'idle'), 2500);
+      } else {
+        showError(grid, err.message || 'News konnten nicht geladen werden.', () => loadBubbles(false));
+      }
+    } finally {
+      grid.classList.remove('is-refreshing');
+      if (!refresh) hubProgress.hidden = true;
+    }
+  }
+
+  document.getElementById('hubRefresh')?.addEventListener('click', () => {
+    const btn = document.getElementById('hubRefresh');
+    if (btn?.disabled) return;
+    loadBubbles(true);
+  });
+
+  portalChips?.addEventListener('click', (e) => {
+    const chip = e.target.closest('.portal-chip');
+    if (!chip) return;
+    applyFilter(chip.dataset.filter || 'all');
+  });
+
+  document.getElementById('tabExplore')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    document.getElementById('hub-stage')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  loadBubbles(false);
+</script>
+</body>
+</html>

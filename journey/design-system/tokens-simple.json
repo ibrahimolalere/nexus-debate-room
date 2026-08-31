@@ -1,0 +1,224 @@
+{
+  "color": {
+    "brand": {
+      "accent": {
+        "value": "#219bef",
+        "type": "color"
+      },
+      "accentSoft": {
+        "value": "#6bc4f5",
+        "type": "color"
+      },
+      "accentDeep": {
+        "value": "#0d7ec7",
+        "type": "color"
+      },
+      "pink": {
+        "value": "#f5a3c7",
+        "type": "color"
+      },
+      "lavender": {
+        "value": "#c4b5fd",
+        "type": "color"
+      },
+      "peach": {
+        "value": "#ffc9a8",
+        "type": "color"
+      }
+    },
+    "primary": {
+      "value": "#219bef",
+      "type": "color"
+    },
+    "onPrimary": {
+      "value": "#ffffff",
+      "type": "color"
+    },
+    "secondary": {
+      "value": "#9b8af5",
+      "type": "color"
+    },
+    "tertiary": {
+      "value": "#f472b6",
+      "type": "color"
+    },
+    "error": {
+      "value": "#ff6b6b",
+      "type": "color"
+    },
+    "pageBase": {
+      "value": "#05060f",
+      "type": "color"
+    },
+    "onSurface": {
+      "value": "#f4f6fb",
+      "type": "color"
+    },
+    "onSurfaceVariant": {
+      "value": "#b8c0d4",
+      "type": "color"
+    },
+    "outline": {
+      "value": "#ffffff47",
+      "type": "color"
+    },
+    "glass": {
+      "bg": {
+        "value": "#ffffff26",
+        "type": "color"
+      },
+      "bgStrong": {
+        "value": "#ffffff3d",
+        "type": "color"
+      },
+      "bgSoft": {
+        "value": "#ffffff17",
+        "type": "color"
+      },
+      "border": {
+        "value": "#ffffff52",
+        "type": "color"
+      }
+    },
+    "bubble": {
+      "sky": {
+        "value": "#219bef",
+        "type": "color"
+      },
+      "violet": {
+        "value": "#9b8af5",
+        "type": "color"
+      },
+      "pink": {
+        "value": "#f472b6",
+        "type": "color"
+      },
+      "emerald": {
+        "value": "#34d399",
+        "type": "color"
+      },
+      "amber": {
+        "value": "#ff9e43",
+        "type": "color"
+      },
+      "cyan": {
+        "value": "#38bdf8",
+        "type": "color"
+      },
+      "coral": {
+        "value": "#f87171",
+        "type": "color"
+      },
+      "lavender": {
+        "value": "#c4b5fd",
+        "type": "color"
+      }
+    }
+  },
+  "radius": {
+    "xs": {
+      "value": "8",
+      "type": "borderRadius"
+    },
+    "sm": {
+      "value": "12",
+      "type": "borderRadius"
+    },
+    "md": {
+      "value": "16",
+      "type": "borderRadius"
+    },
+    "lg": {
+      "value": "20",
+      "type": "borderRadius"
+    },
+    "xl": {
+      "value": "24",
+      "type": "borderRadius"
+    },
+    "2xl": {
+      "value": "28",
+      "type": "borderRadius"
+    },
+    "3xl": {
+      "value": "32",
+      "type": "borderRadius"
+    },
+    "full": {
+      "value": "9999",
+      "type": "borderRadius"
+    }
+  },
+  "spacing": {
+    "1": {
+      "value": "4",
+      "type": "spacing"
+    },
+    "2": {
+      "value": "8",
+      "type": "spacing"
+    },
+    "3": {
+      "value": "12",
+      "type": "spacing"
+    },
+    "4": {
+      "value": "16",
+      "type": "spacing"
+    },
+    "5": {
+      "value": "20",
+      "type": "spacing"
+    },
+    "6": {
+      "value": "24",
+      "type": "spacing"
+    },
+    "8": {
+      "value": "32",
+      "type": "spacing"
+    }
+  },
+  "fontFamilies": {
+    "brand": {
+      "value": "Poppins",
+      "type": "fontFamilies"
+    }
+  },
+  "fontSizes": {
+    "caption": {
+      "value": "11",
+      "type": "fontSizes"
+    },
+    "body": {
+      "value": "14",
+      "type": "fontSizes"
+    },
+    "title": {
+      "value": "22",
+      "type": "fontSizes"
+    },
+    "display": {
+      "value": "30",
+      "type": "fontSizes"
+    }
+  },
+  "fontWeights": {
+    "regular": {
+      "value": "400",
+      "type": "fontWeights"
+    },
+    "medium": {
+      "value": "500",
+      "type": "fontWeights"
+    },
+    "semibold": {
+      "value": "600",
+      "type": "fontWeights"
+    },
+    "bold": {
+      "value": "700",
+      "type": "fontWeights"
+    }
+  }
+}

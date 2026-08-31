@@ -1,0 +1,1180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Nexus — Guided Session</title>
+<style>
+  :root {
+    --bg: #05060f;
+    --bg2: #0a0d1c;
+    --panel: rgba(18, 22, 38, 0.62);
+    --panel-solid: #10121f;
+    --border: rgba(255, 255, 255, 0.09);
+    --ice: #bfe0ff;
+    --violet: #b28dff;
+    --cyan: #5ac8fa;
+    --text: #f2f5fb;
+    --text-dim: rgba(242, 245, 251, 0.62);
+    --text-faint: rgba(242, 245, 251, 0.38);
+    --r1: #ff9db8;
+    --r2: #ffd166;
+    --r3: #8fe6a8;
+    --r4: #5ecfd6;
+    --r5: #3ba86b;
+    --red: #ff7a7a;
+    --yellow: #ffd166;
+    --green: #6fe08a;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: radial-gradient(ellipse 120% 80% at 50% -10%, #16183a 0%, var(--bg) 55%), var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    overflow: hidden;
+  }
+  #bgGlow {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background:
+      radial-gradient(600px 400px at 12% 15%, rgba(178, 141, 255, 0.10), transparent 60%),
+      radial-gradient(700px 500px at 88% 85%, rgba(90, 200, 250, 0.08), transparent 60%);
+  }
+  button { font-family: inherit; cursor: pointer; }
+  input, textarea { font-family: inherit; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.14); border-radius: 8px; }
+
+  .glass {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+  }
+  .pill { border-radius: 999px; }
+  .card { border-radius: 16px; }
+
+  /* ---------------- Setup screen ---------------- */
+  #setup {
+    position: fixed; inset: 0; z-index: 20;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px;
+  }
+  #setup .box {
+    width: min(560px, 100%);
+    padding: 40px 36px;
+    text-align: center;
+  }
+  #setup .kicker {
+    font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--ice); opacity: 0.85; margin-bottom: 14px; font-weight: 700;
+  }
+  #setup h1 {
+    font-size: 28px; margin: 0 0 10px; font-weight: 700;
+    background: linear-gradient(90deg, var(--ice), var(--violet));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  #setup p.sub { color: var(--text-dim); font-size: 14.5px; margin: 0 0 26px; line-height: 1.5; }
+  #topicInput {
+    width: 100%; padding: 14px 18px; font-size: 15px; color: var(--text);
+    background: rgba(255,255,255,0.05); border: 1px solid var(--border); border-radius: 12px;
+    outline: none; margin-bottom: 18px;
+  }
+  #topicInput:focus { border-color: var(--ice); }
+  #beginBtn {
+    padding: 13px 30px; font-size: 14.5px; font-weight: 600; color: #051018;
+    background: linear-gradient(90deg, var(--ice), var(--cyan)); border: none;
+    box-shadow: 0 8px 30px rgba(90, 200, 250, 0.25);
+  }
+  #beginBtn:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+  #setup .participants-preview {
+    margin-top: 26px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;
+  }
+  .avatar-chip {
+    display: flex; align-items: center; gap: 6px;
+    padding: 6px 12px 6px 6px; font-size: 12.5px; color: var(--text-dim);
+    border: 1px solid var(--border); background: rgba(255,255,255,0.03);
+  }
+  .avatar-dot { width: 18px; height: 18px; border-radius: 50%; flex: none; }
+
+  /* ---------------- App shell ---------------- */
+  #app { position: fixed; inset: 0; z-index: 10; display: none; flex-direction: column; }
+  #app.visible { display: flex; }
+
+  #topbar {
+    flex: none; display: flex; align-items: center; gap: 18px;
+    padding: 14px 22px; border-bottom: 1px solid var(--border);
+    background: rgba(8, 10, 20, 0.55);
+  }
+  #wordmark { font-size: 12px; font-weight: 700; letter-spacing: 0.14em; color: var(--text-faint); white-space: nowrap; }
+  #nexusOrb {
+    width: 22px; height: 22px; border-radius: 50%; flex: none;
+    background: radial-gradient(circle at 35% 30%, #fff, var(--ice) 40%, var(--violet) 100%);
+    box-shadow: 0 0 16px rgba(178, 141, 255, 0.55);
+    transition: transform 0.5s cubic-bezier(.34,1.56,.64,1);
+  }
+  #nexusOrb.nod { transform: scale(1.35) rotate(-8deg); }
+
+  #roundIndicator { font-size: 13.5px; font-weight: 700; color: var(--text); white-space: nowrap; }
+  #roundIndicator .name { color: var(--text-dim); font-weight: 500; margin-left: 6px; }
+  #timerChip {
+    font-size: 12.5px; font-weight: 700; padding: 5px 12px; border: 1px solid var(--border);
+    color: var(--text-dim); display: none; white-space: nowrap; font-variant-numeric: tabular-nums;
+  }
+  #timerChip.active { display: inline-block; }
+  #timerChip.low { color: var(--red); border-color: rgba(255,122,122,0.4); }
+
+  #consensusWrap { flex: 1 1 auto; display: flex; align-items: center; gap: 10px; min-width: 160px; }
+  #consensusLabel { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-faint); white-space: nowrap; }
+  #consensusTrack {
+    position: relative; flex: 1 1 auto; height: 8px; border-radius: 999px; max-width: 320px;
+    background: linear-gradient(90deg, var(--red), var(--yellow) 50%, var(--green));
+    opacity: 0.9;
+  }
+  #consensusDot {
+    position: absolute; top: 50%; left: 20%; width: 14px; height: 14px; border-radius: 50%;
+    background: #fff; border: 2px solid #05060f; transform: translate(-50%, -50%);
+    box-shadow: 0 0 10px rgba(255,255,255,0.7);
+    transition: left 0.9s cubic-bezier(.22,.9,.3,1);
+  }
+  #consensusScore { font-size: 13.5px; font-weight: 700; color: var(--text); min-width: 40px; text-align: right; }
+
+  #progressBar { flex: none; display: flex; gap: 6px; padding: 10px 22px 0; }
+  .progress-seg { flex: 1; height: 4px; border-radius: 4px; background: rgba(255,255,255,0.08); overflow: hidden; position: relative; }
+  .progress-seg .fill { position: absolute; inset: 0; width: 0%; transition: width 0.6s ease; border-radius: 4px; }
+  .progress-seg.done .fill { width: 100%; }
+  .progress-seg.current .fill { width: 100%; animation: pulseSeg 1.8s ease-in-out infinite; }
+  @keyframes pulseSeg { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+
+  #body { flex: 1 1 auto; display: flex; min-height: 0; padding: 18px 22px 0; gap: 18px; }
+  #stageWrap { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+  #stage {
+    flex: 1 1 auto; overflow-y: auto; padding: 4px 4px 20px;
+  }
+
+  .round-card { padding: 22px 24px; margin-bottom: 18px; }
+  .round-energy {
+    display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+    padding: 3px 10px; border-radius: 999px; margin-bottom: 12px;
+  }
+  .round-card h2 { margin: 0 0 8px; font-size: 22px; }
+  .round-card .prompt { font-size: 15px; color: var(--text-dim); margin: 0; line-height: 1.5; }
+
+  .stance-axis {
+    display: flex; justify-content: space-between; font-size: 11px; color: var(--text-faint);
+    letter-spacing: 0.06em; text-transform: uppercase; padding: 0 4px; margin: 22px 0 10px;
+  }
+  .cards-row { display: flex; gap: 14px; flex-wrap: wrap; }
+  .p-card {
+    flex: 1 1 220px; min-width: 220px; padding: 16px 18px; opacity: 0; transform: translateY(14px);
+    animation: cardIn 0.5s ease forwards;
+  }
+  @keyframes cardIn { to { opacity: 1; transform: translateY(0); } }
+  .p-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .p-name { font-size: 13px; font-weight: 700; }
+  .p-text { font-size: 14px; line-height: 1.5; color: var(--text-dim); white-space: pre-wrap; }
+  .p-badge { margin-left: auto; font-size: 10px; padding: 3px 8px; border-radius: 999px; font-weight: 700; }
+  .p-badge.verified { background: rgba(111, 224, 138, 0.18); color: var(--green); }
+  .p-badge.contested { background: rgba(255, 209, 102, 0.18); color: var(--yellow); }
+  .p-badge.debunked { background: rgba(255, 122, 122, 0.18); color: var(--red); }
+  .p-badge.checking { background: rgba(255,255,255,0.08); color: var(--text-faint); }
+
+  .input-zone { padding: 16px 18px; margin-top: 16px; }
+  .input-zone textarea, .input-zone input[type="text"] {
+    width: 100%; resize: vertical; min-height: 74px; padding: 12px 14px; font-size: 14px;
+    color: var(--text); background: rgba(255,255,255,0.045); border: 1px solid var(--border);
+    border-radius: 10px; outline: none; line-height: 1.5;
+  }
+  .input-zone textarea:focus, .input-zone input:focus { border-color: var(--ice); }
+  .input-row { display: flex; gap: 10px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+  .ghost-btn {
+    padding: 9px 16px; font-size: 13px; font-weight: 600; color: var(--text-dim);
+    background: rgba(255,255,255,0.05); border: 1px solid var(--border); border-radius: 999px;
+  }
+  .ghost-btn:hover { color: var(--text); border-color: rgba(255,255,255,0.22); }
+  .primary-btn {
+    padding: 9px 18px; font-size: 13px; font-weight: 700; color: #051018;
+    background: linear-gradient(90deg, var(--ice), var(--cyan)); border: none; border-radius: 999px;
+  }
+  .primary-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .voice-btn {
+    padding: 9px 14px; font-size: 13px; border-radius: 999px; border: 1px solid var(--border);
+    background: rgba(178, 141, 255, 0.08); color: var(--violet); font-weight: 600;
+  }
+  .voice-btn.listening { animation: voicePulse 1s ease-in-out infinite; }
+  @keyframes voicePulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(178,141,255,0.4); } 50% { box-shadow: 0 0 0 8px rgba(178,141,255,0); } }
+  .char-count { font-size: 11px; color: var(--text-faint); margin-left: auto; }
+
+  .tag-cloud { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .tag-pill {
+    padding: 7px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+    border: 1px solid var(--border); background: rgba(255,255,255,0.04); color: var(--text-dim);
+  }
+  .tag-pill.shared { border-color: var(--r3); color: var(--r3); background: rgba(143, 230, 168, 0.1); box-shadow: 0 0 14px rgba(143,230,168,0.18); }
+
+  .idea-card { padding: 14px 16px; display: flex; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
+  .idea-vote {
+    flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px;
+    padding: 6px 10px; border-radius: 10px; border: 1px solid var(--border); background: rgba(255,255,255,0.04);
+  }
+  .idea-vote button { background: none; border: none; color: var(--text-dim); font-size: 14px; padding: 2px; }
+  .idea-vote button:hover { color: var(--ice); }
+  .idea-vote .count { font-size: 13px; font-weight: 700; }
+  .idea-body { flex: 1; font-size: 14px; line-height: 1.5; color: var(--text); }
+  .idea-author { font-size: 11px; color: var(--text-faint); margin-top: 4px; }
+
+  .slider-row { padding: 14px 16px; display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+  .slider-row .p-name { min-width: 90px; }
+  .slider-row input[type="range"] { flex: 1; accent-color: var(--ice); }
+  .slider-row .val { font-size: 14px; font-weight: 700; min-width: 40px; text-align: right; }
+
+  .suggestion-chip {
+    display: flex; align-items: center; gap: 10px; padding: 10px 16px; margin-top: 14px;
+    border: 1px solid rgba(178, 141, 255, 0.4); background: rgba(178, 141, 255, 0.08);
+    border-radius: 12px; font-size: 13px; color: var(--text-dim);
+  }
+  .suggestion-chip button { margin-left: auto; }
+
+  /* ---------------- AI Notes sidebar ---------------- */
+  #notesPanel {
+    flex: none; width: 300px; display: flex; flex-direction: column; padding: 16px 0 20px;
+    border-radius: 16px; overflow: hidden;
+  }
+  #notesHead { padding: 0 18px 12px; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-faint); border-bottom: 1px solid var(--border); }
+  #notesList { flex: 1; overflow-y: auto; padding: 12px 14px; }
+  .note {
+    padding: 10px 12px; margin-bottom: 9px; border-radius: 10px; background: rgba(255,255,255,0.035);
+    border-left: 3px solid var(--r1); opacity: 0; animation: noteIn 0.4s ease forwards;
+  }
+  @keyframes noteIn { to { opacity: 1; } }
+  .note .meta { font-size: 10px; color: var(--text-faint); margin-bottom: 3px; display: flex; justify-content: space-between; }
+  .note .txt { font-size: 12.5px; line-height: 1.45; color: var(--text-dim); }
+
+  #bottombar {
+    flex: none; display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    padding: 14px 22px 20px;
+  }
+  #exitHint { font-size: 12px; color: var(--text-faint); }
+  #bottomActions { display: flex; gap: 10px; align-items: center; }
+
+  /* ---------------- Closing screen ---------------- */
+  #closing {
+    position: fixed; inset: 0; z-index: 15; display: none; align-items: center; justify-content: center; padding: 24px;
+  }
+  #closing.visible { display: flex; }
+  #closing .box { width: min(640px, 100%); padding: 40px 36px; text-align: center; max-height: 92vh; overflow-y: auto; }
+  #closing .score-big { font-size: 56px; font-weight: 800; margin: 10px 0 4px; background: linear-gradient(90deg, var(--ice), var(--green)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #closing .score-shift { font-size: 13px; color: var(--text-dim); margin-bottom: 22px; }
+  #closing .shifts { text-align: left; margin: 0 0 22px; padding: 0; list-style: none; }
+  #closing .shifts li { font-size: 13.5px; color: var(--text-dim); padding: 9px 0; border-bottom: 1px solid var(--border); }
+  #closing .shifts li:last-child { border-bottom: none; }
+  #closing .badges { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 4px 0 26px; }
+  .badge-chip {
+    padding: 8px 16px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+    border: 1px solid rgba(255, 209, 102, 0.4); background: rgba(255, 209, 102, 0.1); color: var(--yellow);
+  }
+  #returnBtn { padding: 13px 28px; }
+
+  #confettiLayer { position: fixed; inset: 0; z-index: 30; pointer-events: none; overflow: hidden; }
+  .confetti-piece { position: absolute; top: -12px; width: 8px; height: 14px; opacity: 0.9; animation: confettiFall linear forwards; border-radius: 2px; }
+  @keyframes confettiFall {
+    to { transform: translateY(108vh) rotate(540deg); opacity: 0.2; }
+  }
+
+  #toast {
+    position: fixed; top: 18px; left: 50%; transform: translateX(-50%) translateY(-140%);
+    padding: 12px 20px; border-radius: 12px; z-index: 40; font-size: 13px; color: var(--text);
+    transition: transform 0.5s cubic-bezier(.22,.9,.3,1);
+  }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 860px) {
+    #notesPanel { display: none; }
+    #body { padding: 14px 14px 0; }
+  }
+</style>
+</head>
+<body>
+<div id="bgGlow"></div>
+
+<div id="setup">
+  <div class="box glass card">
+    <div class="kicker">Nexus · Guided Session</div>
+    <h1>5 Rounds to Common Ground</h1>
+    <p class="sub">A structured path from stating your position to finding real consensus — Positions, Evidence, Interests, Solutions, Consensus.</p>
+    <input type="text" id="topicInput" placeholder="What are we debating today?" maxlength="140" />
+    <button id="beginBtn" class="pill" disabled>Begin Session</button>
+    <div class="participants-preview" id="participantsPreview"></div>
+  </div>
+</div>
+
+<div id="app">
+  <div id="topbar">
+    <div id="nexusOrb"></div>
+    <div id="wordmark">NEXUS</div>
+    <div id="roundIndicator">ROUND <span id="roundNum">1</span>/5 <span class="name" id="roundName">Positions</span></div>
+    <div id="timerChip">01:00</div>
+    <div id="consensusWrap">
+      <div id="consensusLabel">Consensus</div>
+      <div id="consensusTrack"><div id="consensusDot"></div></div>
+      <div id="consensusScore">20%</div>
+    </div>
+  </div>
+  <div id="progressBar">
+    <div class="progress-seg" data-i="0"><div class="fill" style="background:var(--r1)"></div></div>
+    <div class="progress-seg" data-i="1"><div class="fill" style="background:var(--r2)"></div></div>
+    <div class="progress-seg" data-i="2"><div class="fill" style="background:var(--r3)"></div></div>
+    <div class="progress-seg" data-i="3"><div class="fill" style="background:var(--r4)"></div></div>
+    <div class="progress-seg" data-i="4"><div class="fill" style="background:var(--r5)"></div></div>
+  </div>
+  <div id="body">
+    <div id="stageWrap">
+      <div id="stage"></div>
+      <div id="bottombar">
+        <div id="exitHint"></div>
+        <div id="bottomActions">
+          <button class="ghost-btn pill" id="backBtn" style="display:none;">← Revisit previous round</button>
+          <button class="primary-btn pill" id="nextBtn" disabled>Next Round →</button>
+        </div>
+      </div>
+    </div>
+    <div id="notesPanel" class="glass">
+      <div id="notesHead">AI Notes</div>
+      <div id="notesList"></div>
+    </div>
+  </div>
+</div>
+
+<div id="closing">
+  <div class="box glass card">
+    <div class="kicker">Session Complete</div>
+    <div class="score-big" id="finalScore">—</div>
+    <div class="score-shift" id="scoreShiftText"></div>
+    <ul class="shifts" id="shiftsList"></ul>
+    <div class="badges" id="badgesList"></div>
+    <a href="grid.html" id="returnBtn" class="primary-btn pill">Return to the Debate Room</a>
+  </div>
+</div>
+
+<div id="confettiLayer"></div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+
+/* ---------------------------------------------------------------------- */
+/* Config                                                                   */
+/* ---------------------------------------------------------------------- */
+
+const ROUNDS = [
+  { key: 'position',  name: 'Positions', title: 'State your position', energy: 'Structured',    color: 'var(--r1)', colorHex: '#ff9db8', timer: 60 },
+  { key: 'facts',     name: 'Evidence',        title: 'Share your evidence', energy: 'Structured',    color: 'var(--r2)', colorHex: '#ffd166', timer: 0 },
+  { key: 'interests', name: 'Interests',    title: 'What matters to you', energy: 'Introspective',  color: 'var(--r3)', colorHex: '#8fe6a8', timer: 120 },
+  { key: 'solutions', name: 'Solutions',      title: 'Build something that works for everyone', energy: 'Collaborative', color: 'var(--r4)', colorHex: '#5ecfd6', timer: 0 },
+  { key: 'consensus', name: 'Consensus',       title: 'Where do we land?',  energy: 'Optimistic',      color: 'var(--r5)', colorHex: '#3ba86b', timer: 60 },
+];
+
+const PARTICIPANTS = [
+  { id: 'you',   name: 'You',      isUser: true,  lean: 0,  color: '#bfe0ff' },
+  { id: 'nova',  name: 'Nova K.',  isUser: false, lean: -1, color: '#7ac6ff' },
+  { id: 'jamal', name: 'Jamal R.', isUser: false, lean: 1,  color: '#ff9f7a' },
+];
+
+const POSITION_POOL = {
+  '-1': [
+    "I think we need to slow down here — the risks outweigh the urgency.",
+    "Before we commit to anything, I want to understand who this actually affects.",
+    "History shows moving fast on this kind of thing tends to backfire.",
+  ],
+  '1': [
+    "We can't afford to wait — the cost of inaction is bigger than the cost of mistakes.",
+    "Every day we delay, the problem gets harder and more expensive to solve.",
+    "People are already dealing with the consequences of not acting. We need to move.",
+  ],
+};
+
+const FACT_POOL = {
+  '-1': [
+    "A recent review found similar rollouts caused unintended side effects in the first year.",
+    "Independent analysts flagged the timeline as unrealistic given current constraints.",
+  ],
+  '1': [
+    "Comparable programs elsewhere showed measurable improvement within six months.",
+    "Cost projections show waiting another year adds significant compounding cost.",
+  ],
+};
+
+const INTEREST_TEXT = {
+  '-1': "What worries me most is making sure we don't hurt the people who can least afford a mistake — I care about safety and getting this right, not just getting it done.",
+  '1': "For me it comes down to fairness — people have been waiting a long time, and every delay costs someone something real.",
+};
+
+const INTEREST_DICTIONARY = [
+  ['fair', 'fairness'], ['equal', 'fairness'], ['justice', 'fairness'],
+  ['safe', 'safety'], ['risk', 'safety'], ['danger', 'safety'], ['harm', 'safety'], ['hurt', 'safety'],
+  ['freedom', 'freedom'], ['liberty', 'freedom'], ['choice', 'freedom'], ['control', 'freedom'],
+  ['trust', 'trust'], ['honest', 'trust'], ['transparent', 'trust'],
+  ['cost', 'cost'], ['money', 'cost'], ['afford', 'cost'], ['expensive', 'cost'],
+  ['fast', 'speed'], ['quick', 'speed'], ['urgent', 'speed'], ['delay', 'speed'], ['wait', 'speed'],
+  ['slow', 'patience'], ['careful', 'patience'],
+  ['communit', 'community'], ['famil', 'community'], ['people', 'community'],
+  ['future', 'future'], ['kids', 'future'], ['generation', 'future'],
+  ['innovat', 'innovation'], ['progress', 'innovation'], ['new', 'innovation'],
+  ['tradition', 'tradition'], ['history', 'tradition'], ['proven', 'tradition'],
+  ['autonom', 'autonomy'], ['independen', 'autonomy'],
+  ['wellbeing', 'wellbeing'], ['health', 'wellbeing'], ['mental', 'wellbeing'],
+  ['right', 'fairness'], ['deserve', 'fairness'],
+];
+
+const AI_IDEA_TEMPLATES = (interest) => interest ? [
+  `A phased approach that protects ${interest} while we learn more.`,
+  `Set clear checkpoints so we don't lose ${interest} along the way.`,
+  `Pilot it with a small group first, with ${interest} as the main success measure.`,
+] : [
+  'A phased approach with clear checkpoints before going further.',
+  'A small pilot first, then a group review before scaling up.',
+  'Independent oversight so both sides can trust the outcome.',
+];
+
+/* ---------------------------------------------------------------------- */
+/* State                                                                    */
+/* ---------------------------------------------------------------------- */
+
+const state = {
+  topic: '',
+  roundIndex: 0,
+  consensus: 20,
+  sessionStart: 0,
+  timerId: null,
+  timerRemaining: 0,
+  timerExpired: false,
+  rounds: [
+    { positions: {}, skipped: false },
+    { facts: {}, skipped: false },
+    { texts: {}, tags: {}, skipped: false },
+    { ideas: [], skipped: false },
+    { sliders: {}, touched: {} },
+  ],
+  notes: [],
+  noteSeq: 0,
+};
+
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function elapsedClock() {
+  const s = Math.floor((Date.now() - state.sessionStart) / 1000);
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+/* ---------------------------------------------------------------------- */
+/* Setup screen                                                             */
+/* ---------------------------------------------------------------------- */
+
+const topicInput = document.getElementById('topicInput');
+const beginBtn = document.getElementById('beginBtn');
+const participantsPreview = document.getElementById('participantsPreview');
+
+PARTICIPANTS.forEach((p) => {
+  const el = document.createElement('div');
+  el.className = 'avatar-chip pill';
+  el.innerHTML = `<span class="avatar-dot" style="background:${p.color}"></span>${escapeHtml(p.name)}`;
+  participantsPreview.appendChild(el);
+});
+
+const urlParams = new URLSearchParams(window.location.search);
+if (urlParams.get('topic')) {
+  topicInput.value = urlParams.get('topic');
+}
+
+function refreshBeginBtn() {
+  beginBtn.disabled = topicInput.value.trim().length < 4;
+}
+topicInput.addEventListener('input', refreshBeginBtn);
+refreshBeginBtn();
+
+beginBtn.addEventListener('click', beginSession);
+topicInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !beginBtn.disabled) beginSession();
+});
+
+function beginSession() {
+  state.topic = topicInput.value.trim();
+  state.sessionStart = Date.now();
+  document.getElementById('setup').style.display = 'none';
+  document.getElementById('app').classList.add('visible');
+  addNote(0, `Session started: "${state.topic}"`, '🧭');
+  renderRound();
+}
+
+/* ---------------------------------------------------------------------- */
+/* Top bar / progress / consensus                                          */
+/* ---------------------------------------------------------------------- */
+
+const nexusOrb = document.getElementById('nexusOrb');
+const roundNumEl = document.getElementById('roundNum');
+const roundNameEl = document.getElementById('roundName');
+const timerChip = document.getElementById('timerChip');
+const consensusDot = document.getElementById('consensusDot');
+const consensusScoreEl = document.getElementById('consensusScore');
+const progressSegs = Array.from(document.querySelectorAll('.progress-seg'));
+const backBtn = document.getElementById('backBtn');
+const nextBtn = document.getElementById('nextBtn');
+const exitHint = document.getElementById('exitHint');
+
+function nod() {
+  nexusOrb.classList.add('nod');
+  setTimeout(() => nexusOrb.classList.remove('nod'), 500);
+}
+
+function setConsensus(val, animate = true) {
+  state.consensus = clamp(Math.round(val), 0, 100);
+  consensusDot.style.left = state.consensus + '%';
+  consensusScoreEl.textContent = state.consensus + '%';
+  if (!animate) consensusDot.style.transition = 'none', requestAnimationFrame(() => consensusDot.style.transition = '');
+}
+
+function bumpConsensus(delta) {
+  setConsensus(state.consensus + delta);
+}
+
+function renderTopbar() {
+  const r = ROUNDS[state.roundIndex];
+  roundNumEl.textContent = state.roundIndex + 1;
+  roundNameEl.textContent = r.name;
+  progressSegs.forEach((seg, i) => {
+    seg.classList.toggle('done', i < state.roundIndex);
+    seg.classList.toggle('current', i === state.roundIndex);
+  });
+}
+
+/* ---------------------------------------------------------------------- */
+/* Timer                                                                    */
+/* ---------------------------------------------------------------------- */
+
+function stopTimer() {
+  if (state.timerId) clearInterval(state.timerId);
+  state.timerId = null;
+  timerChip.classList.remove('active');
+}
+
+function startTimer(seconds, onExpire) {
+  stopTimer();
+  state.timerRemaining = seconds;
+  state.timerExpired = false;
+  timerChip.classList.add('active');
+  timerChip.classList.remove('low');
+  const tick = () => {
+    const m = Math.floor(state.timerRemaining / 60);
+    const s = state.timerRemaining % 60;
+    timerChip.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    if (state.timerRemaining <= 10) timerChip.classList.add('low');
+    if (state.timerRemaining <= 0) {
+      stopTimer();
+      state.timerExpired = true;
+      onExpire && onExpire();
+      return;
+    }
+    state.timerRemaining--;
+  };
+  tick();
+  state.timerId = setInterval(tick, 1000);
+}
+
+/* ---------------------------------------------------------------------- */
+/* AI Notes                                                                 */
+/* ---------------------------------------------------------------------- */
+
+const notesList = document.getElementById('notesList');
+
+function addNote(roundIdx, text, icon) {
+  const r = ROUNDS[roundIdx] || null;
+  const note = document.createElement('div');
+  note.className = 'note';
+  note.style.borderLeftColor = r ? r.colorHex : '#bfe0ff';
+  note.innerHTML = `<div class="meta"><span>${r ? r.name : 'Session'}</span><span>${elapsedClock()}</span></div><div class="txt">${icon ? icon + ' ' : ''}${escapeHtml(text)}</div>`;
+  notesList.appendChild(note);
+  notesList.scrollTop = notesList.scrollHeight;
+  nod();
+  state.notes.push({ round: roundIdx, text, icon });
+}
+
+/* ---------------------------------------------------------------------- */
+/* Stage rendering — dispatch per round                                    */
+/* ---------------------------------------------------------------------- */
+
+const stage = document.getElementById('stage');
+
+function renderRound() {
+  renderTopbar();
+  backBtn.style.display = state.roundIndex > 0 ? 'inline-block' : 'none';
+  nextBtn.disabled = true;
+  nextBtn.textContent = state.roundIndex === ROUNDS.length - 1 ? 'Finish Session →' : 'Next Round →';
+  const renderers = [renderRound1, renderRound2, renderRound3, renderRound4, renderRound5];
+  renderers[state.roundIndex]();
+  nod();
+}
+
+function roundHeaderHtml(r) {
+  return `
+    <div class="round-card glass card">
+      <span class="round-energy" style="background:${r.colorHex}2e; color:${r.colorHex}">◆ ${r.energy}</span>
+      <h2>${r.name}</h2>
+      <p class="prompt">${r.title}</p>
+    </div>
+  `;
+}
+
+function checkExit(condition) {
+  nextBtn.disabled = !condition;
+}
+
+/* ---- Round 1: Positions ------------------------------------------ */
+
+function renderRound1() {
+  const rd = state.rounds[0];
+  const r = ROUNDS[0];
+  stage.innerHTML = roundHeaderHtml(r) + `
+    <div class="stance-axis"><span>← Cautious</span><span>Urgent →</span></div>
+    <div class="cards-row" id="posCards"></div>
+    <div class="input-zone glass card" id="posInputZone">
+      <textarea id="posInput" maxlength="240" placeholder="State your position in a sentence or two..."></textarea>
+      <div class="input-row">
+        <span class="char-count"><span id="posCount">0</span>/240</span>
+        <button class="primary-btn pill" id="posSubmit">Submit position</button>
+      </div>
+    </div>
+  `;
+  exitHint.textContent = 'Everyone submits, or the 60s timer runs out.';
+
+  const posCards = document.getElementById('posCards');
+  const posInput = document.getElementById('posInput');
+  const posCount = document.getElementById('posCount');
+  const posSubmit = document.getElementById('posSubmit');
+  const posInputZone = document.getElementById('posInputZone');
+
+  posInput.value = rd.positions.you ? rd.positions.you.text : '';
+  posCount.textContent = posInput.value.length;
+  posInput.addEventListener('input', () => { posCount.textContent = posInput.value.length; });
+
+  function renderCards() {
+    posCards.innerHTML = '';
+    PARTICIPANTS.forEach((p) => {
+      const entry = rd.positions[p.id];
+      if (!entry) return;
+      const card = document.createElement('div');
+      card.className = 'p-card glass card';
+      card.innerHTML = `<div class="p-head"><span class="avatar-dot" style="background:${p.color}"></span><span class="p-name">${escapeHtml(p.name)}</span></div><div class="p-text">${escapeHtml(entry.text)}</div>`;
+      posCards.appendChild(card);
+    });
+    updateExit1();
+  }
+  renderCards();
+
+  function submitPosition() {
+    const text = posInput.value.trim();
+    if (!text) return;
+    rd.positions.you = { text, lean: 0 };
+    posInputZone.style.display = 'none';
+    renderCards();
+    addNote(0, `You: "${text}"`, '📍');
+  }
+  posSubmit.addEventListener('click', submitPosition);
+  if (rd.positions.you) posInputZone.style.display = 'none';
+
+  // simulate the other two participants
+  PARTICIPANTS.filter((p) => !p.isUser).forEach((p) => {
+    if (rd.positions[p.id]) return;
+    setTimeout(() => {
+      if (state.roundIndex !== 0) return;
+      const pool = POSITION_POOL[String(p.lean)];
+      const text = pool[Math.floor(Math.random() * pool.length)];
+      rd.positions[p.id] = { text, lean: p.lean };
+      renderCards();
+      addNote(0, `${p.name}: "${text}"`, '📍');
+    }, 1400 + Math.random() * 2600);
+  });
+
+  function updateExit1() {
+    const allIn = PARTICIPANTS.every((p) => !!rd.positions[p.id]);
+    checkExit(allIn || state.timerExpired);
+  }
+
+  startTimer(r.timer, () => { updateExit1(); });
+  updateExit1();
+}
+
+/* ---- Round 2: Evidence --------------------------------------------------- */
+
+function renderRound2() {
+  const rd = state.rounds[1];
+  const r = ROUNDS[1];
+  stage.innerHTML = roundHeaderHtml(r) + `
+    <div class="cards-row" id="factCards"></div>
+    <div class="input-zone glass card">
+      <input type="text" id="factClaim" maxlength="200" placeholder="What's the claim?" />
+      <input type="text" id="factLink" maxlength="200" placeholder="Source link (optional)" style="margin-top:8px;" />
+      <div class="input-row">
+        <button class="primary-btn pill" id="factSubmit">Submit fact</button>
+        <button class="ghost-btn pill" id="factSkip" style="margin-left:auto;">Skip this round</button>
+      </div>
+    </div>
+  `;
+  exitHint.textContent = 'At least one fact per participant, or skip manually.';
+
+  const factCards = document.getElementById('factCards');
+  const claimInput = document.getElementById('factClaim');
+  const linkInput = document.getElementById('factLink');
+
+  function verdictFor(hasLink) {
+    const roll = Math.random();
+    if (hasLink) return roll < 0.72 ? 'verified' : roll < 0.93 ? 'contested' : 'debunked';
+    return roll < 0.42 ? 'verified' : roll < 0.85 ? 'contested' : 'debunked';
+  }
+  const verdictLabel = { verified: '✓ Verified', contested: '⚑ Contested', debunked: '✕ Debunked' };
+
+  function renderFacts() {
+    factCards.innerHTML = '';
+    PARTICIPANTS.forEach((p) => {
+      const list = rd.facts[p.id];
+      if (!list) return;
+      list.forEach((f) => {
+        const card = document.createElement('div');
+        card.className = 'p-card glass card';
+        const badge = f.verdict === 'checking'
+          ? `<span class="p-badge checking">Nexus checking…</span>`
+          : `<span class="p-badge ${f.verdict}">${verdictLabel[f.verdict]}</span>`;
+        card.innerHTML = `<div class="p-head"><span class="avatar-dot" style="background:${p.color}"></span><span class="p-name">${escapeHtml(p.name)}</span>${badge}</div><div class="p-text">${escapeHtml(f.claim)}</div>`;
+        factCards.appendChild(card);
+      });
+    });
+    updateExit2();
+  }
+  renderFacts();
+
+  document.getElementById('factSubmit').addEventListener('click', () => {
+    const claim = claimInput.value.trim();
+    if (!claim) return;
+    const hasLink = !!linkInput.value.trim();
+    rd.facts.you = rd.facts.you || [];
+    const entry = { claim, verdict: 'checking' };
+    rd.facts.you.push(entry);
+    claimInput.value = ''; linkInput.value = '';
+    renderFacts();
+    setTimeout(() => {
+      entry.verdict = verdictFor(hasLink);
+      renderFacts();
+      addNote(1, `You claimed: "${entry.claim}" — ${verdictLabel[entry.verdict]}`, '🔎');
+    }, 1000 + Math.random() * 900);
+  });
+
+  document.getElementById('factSkip').addEventListener('click', () => {
+    rd.skipped = true;
+    addNote(1, 'Round skipped manually.', '⏭');
+    updateExit2();
+  });
+
+  PARTICIPANTS.filter((p) => !p.isUser).forEach((p) => {
+    if (rd.facts[p.id]) return;
+    setTimeout(() => {
+      if (state.roundIndex !== 1) return;
+      const pool = FACT_POOL[String(p.lean)];
+      const claim = pool[Math.floor(Math.random() * pool.length)];
+      const entry = { claim, verdict: 'checking' };
+      rd.facts[p.id] = [entry];
+      renderFacts();
+      setTimeout(() => {
+        entry.verdict = verdictFor(true);
+        renderFacts();
+        addNote(1, `${p.name} claimed: "${entry.claim}" — ${verdictLabel[entry.verdict]}`, '🔎');
+      }, 900 + Math.random() * 800);
+    }, 1600 + Math.random() * 2400);
+  });
+
+  function updateExit2() {
+    const allIn = PARTICIPANTS.every((p) => rd.facts[p.id] && rd.facts[p.id].length > 0);
+    checkExit(allIn || rd.skipped);
+  }
+  updateExit2();
+}
+
+/* ---- Round 3: Interests ------------------------------------------------ */
+
+function renderRound3() {
+  const rd = state.rounds[2];
+  const r = ROUNDS[2];
+  stage.innerHTML = roundHeaderHtml(r) + `
+    <div class="cards-row" id="intCards"></div>
+    <div class="input-zone glass card">
+      <textarea id="intInput" maxlength="320" placeholder="Why does this matter to you?"></textarea>
+      <div class="input-row">
+        <button class="voice-btn pill" id="voiceBtn">🎙 Voice (simulated)</button>
+        <span class="char-count"><span id="intCount">0</span>/320</span>
+        <button class="primary-btn pill" id="intSubmit">Share</button>
+      </div>
+    </div>
+    <div class="tag-cloud" id="tagCloud"></div>
+    <div id="suggestionSlot"></div>
+  `;
+  exitHint.textContent = 'Everyone shares, or the 2-minute timer runs out.';
+
+  const intCards = document.getElementById('intCards');
+  const intInput = document.getElementById('intInput');
+  const intCount = document.getElementById('intCount');
+  const tagCloud = document.getElementById('tagCloud');
+  const suggestionSlot = document.getElementById('suggestionSlot');
+
+  intInput.addEventListener('input', () => { intCount.textContent = intInput.value.length; });
+
+  document.getElementById('voiceBtn').addEventListener('click', (e) => {
+    const btn = e.currentTarget;
+    if (btn.classList.contains('listening')) return;
+    btn.classList.add('listening');
+    btn.textContent = '🎙 Listening…';
+    setTimeout(() => {
+      intInput.value = "Honestly, I just want us to get this right — I care about people not getting hurt along the way.";
+      intCount.textContent = intInput.value.length;
+      btn.classList.remove('listening');
+      btn.textContent = '🎙 Voice (simulated)';
+    }, 1600);
+  });
+
+  function extractTags(text) {
+    const lower = text.toLowerCase();
+    const found = new Set();
+    INTEREST_DICTIONARY.forEach(([key, tag]) => { if (lower.includes(key)) found.add(tag); });
+    return Array.from(found);
+  }
+
+  function renderInterests() {
+    intCards.innerHTML = '';
+    const allTags = {};
+    PARTICIPANTS.forEach((p) => {
+      const entry = rd.texts[p.id];
+      if (!entry) return;
+      const card = document.createElement('div');
+      card.className = 'p-card glass card';
+      card.innerHTML = `<div class="p-head"><span class="avatar-dot" style="background:${p.color}"></span><span class="p-name">${escapeHtml(p.name)}</span></div><div class="p-text">${escapeHtml(entry)}</div>`;
+      intCards.appendChild(card);
+      rd.tags[p.id].forEach((t) => { allTags[t] = (allTags[t] || 0) + 1; });
+    });
+    tagCloud.innerHTML = '';
+    Object.keys(allTags).forEach((tag) => {
+      const pill = document.createElement('span');
+      const shared = allTags[tag] >= 2;
+      pill.className = 'tag-pill' + (shared ? ' shared' : '');
+      pill.textContent = (shared ? '✦ ' : '') + tag;
+      tagCloud.appendChild(pill);
+    });
+    const shared = Object.keys(allTags).filter((t) => allTags[t] >= 2);
+    if (shared.length && !rd.sharedNoted) {
+      rd.sharedNoted = true;
+      addNote(2, `Both of you care about ${shared.join(' and ')}.`, '🤝');
+    }
+    if (shared.length >= 2 && !rd.suggested && state.roundIndex === 2) {
+      rd.suggested = true;
+      suggestionSlot.innerHTML = `<div class="suggestion-chip">Nexus: You're aligned on ${shared.slice(0,2).join(' & ')} — skip to solutions? <button class="ghost-btn pill" id="skipToSolutions">Skip to Round 4</button></div>`;
+      document.getElementById('skipToSolutions').addEventListener('click', () => {
+        stopTimer();
+        goNext();
+      });
+    }
+    updateExit3();
+  }
+
+  document.getElementById('intSubmit').addEventListener('click', () => {
+    const text = intInput.value.trim();
+    if (!text) return;
+    rd.texts.you = text;
+    rd.tags.you = extractTags(text);
+    renderInterests();
+    addNote(2, `You: "${text}"`, '💬');
+  });
+
+  renderInterests();
+
+  PARTICIPANTS.filter((p) => !p.isUser).forEach((p) => {
+    if (rd.texts[p.id]) return;
+    setTimeout(() => {
+      if (state.roundIndex !== 2) return;
+      const text = INTEREST_TEXT[String(p.lean)];
+      rd.texts[p.id] = text;
+      rd.tags[p.id] = extractTags(text);
+      renderInterests();
+      addNote(2, `${p.name}: "${text}"`, '💬');
+    }, 1500 + Math.random() * 2800);
+  });
+
+  function updateExit3() {
+    const allIn = PARTICIPANTS.every((p) => !!rd.texts[p.id]);
+    checkExit(allIn || state.timerExpired);
+  }
+  startTimer(r.timer, () => { updateExit3(); });
+  updateExit3();
+}
+
+/* ---- Round 4: Solutions -------------------------------------------------- */
+
+function renderRound4() {
+  const rd = state.rounds[3];
+  const r = ROUNDS[3];
+  stage.innerHTML = roundHeaderHtml(r) + `
+    <div id="ideasList"></div>
+    <div class="input-zone glass card">
+      <input type="text" id="ideaInput" maxlength="200" placeholder="Propose an idea everyone could live with..." />
+      <div class="input-row">
+        <button class="primary-btn pill" id="ideaSubmit">Add idea</button>
+        <button class="ghost-btn pill" id="moveOnBtn" style="margin-left:auto;">Move on (group vote)</button>
+      </div>
+    </div>
+  `;
+  exitHint.textContent = 'At least 2 solutions proposed, or the group votes to move on.';
+
+  const ideasList = document.getElementById('ideasList');
+  const ideaInput = document.getElementById('ideaInput');
+
+  function topSharedInterest() {
+    const rd3 = state.rounds[2];
+    const tally = {};
+    Object.values(rd3.tags || {}).forEach((tags) => (tags || []).forEach((t) => tally[t] = (tally[t] || 0) + 1));
+    let best = null, bestN = 0;
+    Object.keys(tally).forEach((t) => { if (tally[t] > bestN) { best = t; bestN = tally[t]; } });
+    return best;
+  }
+
+  function renderIdeas() {
+    ideasList.innerHTML = '';
+    rd.ideas.slice().sort((a, b) => b.votes - a.votes).forEach((idea) => {
+      const card = document.createElement('div');
+      card.className = 'idea-card glass card';
+      card.innerHTML = `
+        <div class="idea-vote">
+          <button data-id="${idea.id}" class="upvote">▲</button>
+          <span class="count">${idea.votes}</span>
+        </div>
+        <div>
+          <div class="idea-body">${escapeHtml(idea.text)}</div>
+          <div class="idea-author">— ${escapeHtml(idea.author)}</div>
+        </div>
+      `;
+      ideasList.appendChild(card);
+    });
+    Array.from(document.querySelectorAll('.upvote')).forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idea = rd.ideas.find((i) => i.id === btn.dataset.id);
+        if (idea) { idea.votes++; renderIdeas(); checkConvergence(); }
+      });
+    });
+    updateExit4();
+  }
+
+  function checkConvergence() {
+    const winner = rd.ideas.slice().sort((a, b) => b.votes - a.votes)[0];
+    if (winner && winner.votes >= 2 && !rd.convergedNoted) {
+      rd.convergedNoted = true;
+      bumpConsensus(10);
+      addNote(3, `Convergence forming around: "${winner.text}"`, '📈');
+    }
+  }
+
+  document.getElementById('ideaSubmit').addEventListener('click', () => {
+    const text = ideaInput.value.trim();
+    if (!text) return;
+    rd.ideas.push({ id: 'i' + rd.ideas.length + '_' + Date.now(), text, author: 'You', votes: 0 });
+    ideaInput.value = '';
+    renderIdeas();
+    addNote(3, `You proposed: "${text}"`, '💡');
+  });
+
+  document.getElementById('moveOnBtn').addEventListener('click', () => {
+    rd.skipped = true;
+    addNote(3, 'Group voted to move on.', '⏭');
+    updateExit4();
+  });
+
+  renderIdeas();
+
+  PARTICIPANTS.filter((p) => !p.isUser).forEach((p, idx) => {
+    setTimeout(() => {
+      if (state.roundIndex !== 3) return;
+      const interest = topSharedInterest();
+      const templates = AI_IDEA_TEMPLATES(interest);
+      const text = templates[Math.floor(Math.random() * templates.length)];
+      rd.ideas.push({ id: 'ai' + idx + '_' + Date.now(), text, author: p.name, votes: 1 });
+      renderIdeas();
+      addNote(3, `${p.name} proposed: "${text}"`, '💡');
+    }, 1800 + idx * 2200 + Math.random() * 1200);
+  });
+
+  function updateExit4() {
+    checkExit(rd.ideas.length >= 2 || rd.skipped);
+    if (rd.ideas.length >= 1 && !rd.baselineBump) {
+      rd.baselineBump = true;
+      bumpConsensus(5);
+    }
+  }
+  updateExit4();
+}
+
+/* ---- Round 5: Consensus ---------------------------------------------------- */
+
+function renderRound5() {
+  const rd = state.rounds[4];
+  const r = ROUNDS[4];
+  stage.innerHTML = roundHeaderHtml(r) + `<div id="slidersList"></div>`;
+  exitHint.textContent = 'Set your score, or the session auto-advances after 1 minute.';
+
+  const slidersList = document.getElementById('slidersList');
+  slidersList.innerHTML = '';
+
+  PARTICIPANTS.forEach((p) => {
+    if (rd.sliders[p.id] === undefined) rd.sliders[p.id] = Math.round(clamp(state.consensus + (Math.random() * 16 - 8), 5, 95));
+    const row = document.createElement('div');
+    row.className = 'slider-row glass card';
+    row.innerHTML = `
+      <span class="p-name"><span class="avatar-dot" style="background:${p.color};display:inline-block;width:12px;height:12px;margin-right:6px;"></span>${escapeHtml(p.name)}</span>
+      <input type="range" min="0" max="100" value="${rd.sliders[p.id]}" id="slider_${p.id}" ${p.isUser ? '' : 'disabled'} />
+      <span class="val" id="val_${p.id}">${rd.sliders[p.id]}%</span>
+    `;
+    slidersList.appendChild(row);
+  });
+
+  function recompute() {
+    const vals = PARTICIPANTS.map((p) => rd.sliders[p.id]);
+    const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+    setConsensus(avg);
+  }
+
+  const youSlider = document.getElementById('slider_you');
+  youSlider.addEventListener('input', () => {
+    rd.sliders.you = Number(youSlider.value);
+    rd.touched.you = true;
+    document.getElementById('val_you').textContent = rd.sliders.you + '%';
+    recompute();
+    updateExit5();
+  });
+
+  PARTICIPANTS.filter((p) => !p.isUser).forEach((p) => { rd.touched[p.id] = true; });
+  recompute();
+
+  function updateExit5() {
+    checkExit(!!rd.touched.you);
+  }
+  updateExit5();
+
+  startTimer(r.timer, () => { rd.touched.you = true; updateExit5(); recompute(); });
+}
+
+/* ---------------------------------------------------------------------- */
+/* Navigation                                                               */
+/* ---------------------------------------------------------------------- */
+
+nextBtn.addEventListener('click', goNext);
+backBtn.addEventListener('click', goBack);
+
+function goNext() {
+  stopTimer();
+  const doneIdx = state.roundIndex;
+  addNote(doneIdx, `${ROUNDS[doneIdx].name} complete.`, '✅');
+
+  // Each round nudges the consensus meter as it wraps up, so it visibly
+  // climbs (or doesn't) through the whole session, not just at the end.
+  if (doneIdx === 1) {
+    const facts = state.rounds[1].facts;
+    const verifiedCount = Object.values(facts).reduce((n, list) => n + list.filter((f) => f.verdict === 'verified').length, 0);
+    bumpConsensus(verifiedCount >= 2 ? 5 : 2);
+  } else if (doneIdx === 2) {
+    const tags = state.rounds[2].tags;
+    const tally = {};
+    Object.values(tags).forEach((list) => (list || []).forEach((t) => tally[t] = (tally[t] || 0) + 1));
+    const sharedCount = Object.values(tally).filter((n) => n >= 2).length;
+    bumpConsensus(Math.min(sharedCount, 2) * 10);
+  }
+
+  if (doneIdx === ROUNDS.length - 1) {
+    finishSession();
+    return;
+  }
+  state.roundIndex++;
+  renderRound();
+}
+
+function goBack() {
+  if (state.roundIndex === 0) return;
+  stopTimer();
+  state.roundIndex--;
+  renderRound();
+}
+
+/* ---------------------------------------------------------------------- */
+/* Closing summary                                                          */
+/* ---------------------------------------------------------------------- */
+
+function finishSession() {
+  document.getElementById('app').classList.remove('visible');
+  const closing = document.getElementById('closing');
+  closing.classList.add('visible');
+
+  const start = 20;
+  const final = state.consensus;
+  document.getElementById('finalScore').textContent = final + '%';
+  document.getElementById('scoreShiftText').textContent = `You started at ${start}% consensus, ended at ${final}%. Here's what shifted:`;
+
+  const shifts = [];
+  const rd3 = state.rounds[2];
+  const tally = {};
+  Object.values(rd3.tags || {}).forEach((tags) => (tags || []).forEach((t) => tally[t] = (tally[t] || 0) + 1));
+  const shared = Object.keys(tally).filter((t) => tally[t] >= 2);
+  if (shared.length) shifts.push(`You found common ground on ${shared.join(' and ')}.`);
+  const rd4 = state.rounds[3];
+  const topIdea = rd4.ideas.slice().sort((a, b) => b.votes - a.votes)[0];
+  if (topIdea) shifts.push(`The strongest idea on the table: "${topIdea.text}"`);
+  const rd2 = state.rounds[1];
+  const factCount = Object.values(rd2.facts || {}).reduce((n, l) => n + l.length, 0);
+  if (factCount) shifts.push(`${factCount} piece${factCount === 1 ? '' : 's'} of evidence were put on the table.`);
+  if (!shifts.length) shifts.push('The conversation stayed civil, even without full alignment.');
+
+  const shiftsList = document.getElementById('shiftsList');
+  shiftsList.innerHTML = shifts.map((s) => `<li>${escapeHtml(s)}</li>`).join('');
+
+  const badges = [];
+  if (factCount > 0 && (state.rounds[1].facts.you || []).length > 0) badges.push('Fact Champion');
+  const yourTags = rd3.tags.you || [];
+  const othersTags = new Set();
+  PARTICIPANTS.filter((p) => !p.isUser).forEach((p) => (rd3.tags[p.id] || []).forEach((t) => othersTags.add(t)));
+  if (yourTags.some((t) => othersTags.has(t))) badges.push('Empathy Builder');
+  if (topIdea && (topIdea.author === 'You' || topIdea.votes >= 2)) badges.push('Bridge Builder');
+  badges.push('Session Complete');
+
+  document.getElementById('badgesList').innerHTML = badges.map((b) => `<span class="badge-chip">🏅 ${b}</span>`).join('');
+
+  const returnBtn = document.getElementById('returnBtn');
+  const params = new URLSearchParams();
+  params.set('consensus', final);
+  params.set('topic', state.topic);
+  returnBtn.href = 'grid.html?' + params.toString();
+
+  if (final >= 60) launchConfetti();
+}
+
+function launchConfetti() {
+  const layer = document.getElementById('confettiLayer');
+  const colors = ['#bfe0ff', '#b28dff', '#5ac8fa', '#8fe6a8', '#ffd166'];
+  for (let i = 0; i < 46; i++) {
+    const piece = document.createElement('div');
+    piece.className = 'confetti-piece';
+    piece.style.left = Math.random() * 100 + 'vw';
+    piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+    const duration = 2.6 + Math.random() * 2.2;
+    piece.style.animationDuration = duration + 's';
+    piece.style.animationDelay = (Math.random() * 0.6) + 's';
+    layer.appendChild(piece);
+    setTimeout(() => piece.remove(), (duration + 1) * 1000);
+  }
+}
+</script>
+</body>
+</html>

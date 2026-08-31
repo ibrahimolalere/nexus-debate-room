@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <link rel="manifest" href="/nexus/manifest.json" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0a0c1a" />
+  <title>Nexus — Unterthemen</title>
+  <script src="/nexus/js/theme-boot.js"></script>
+  <script src="/nexus/js/atmosphere.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet" />
+  <link rel="stylesheet" href="/nexus/css/theme.css" />
+  <link rel="stylesheet" href="/nexus/css/nexus-ui.css" />
+</head>
+<body class="nx-md">
+
+<div id="nx-header"></div>
+<script src="/nexus/js/header.js"></script>
+
+<main class="category-page" style="max-width: 1200px; margin: 0 auto; padding: 20px 24px 60px;">
+  <!-- Hero: context + orientation -->
+  <header class="category-hero enter" style="margin-bottom: 24px;">
+    <nav class="category-breadcrumb" aria-label="Brotkrumen">
+      <a href="/nexus" class="category-crumb">
+        <i class="material-symbols-rounded" translate="no">home</i>
+        Themen
+      </a>
+      <i class="material-symbols-rounded category-crumb-sep" translate="no">chevron_right</i>
+      <span class="category-crumb is-current" id="catCrumb">Thema</span>
+    </nav>
+    <div class="category-hero-row" style="margin-top: 12px;">
+      <div class="category-hero-text">
+        <p class="category-eyebrow" id="catEyebrow">
+          <i class="material-symbols-rounded" translate="no">category</i>
+          <span id="catKind">Überthema</span>
+        </p>
+        <h1 class="category-title" id="catTitle" style="font-size: clamp(28px, 5vw, 42px); font-weight: 800; margin: 6px 0 8px;">Thema</h1>
+        <p class="category-sub" id="catSub" style="color: var(--md-sys-color-on-surface-variant); max-width: 680px; font-size: 15px; line-height: 1.5;">Swipe oder hoovere über eine Karte, um den Vorspann zu lesen und die Story zu starten.</p>
+      </div>
+      <div class="category-meta" id="catMeta" hidden>
+        <span class="md-chip is-selected" id="catCountChip">
+          <i class="material-symbols-rounded" translate="no">cards</i>
+          <span id="catCount">0</span> Unterthemen
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 3D FLIP CARDS GRID SECTION -->
+  <section aria-label="Unterthemen Karten">
+    <div id="loadingIndicator" style="padding: 40px; text-align: center; color: var(--md-sys-color-on-surface-variant); font-size: 14px;">
+      <div style="display: inline-block; width: 32px; height: 32px; border: 3px solid rgba(123,92,229,0.3); border-top-color: #00C8FF; border-radius: 50%; animation: nxSpin 0.8s linear infinite; margin-bottom: 12px;"></div>
+      <div>Unterthemen werden aus dem Nachrichtenkorpus geladen ...</div>
+    </div>
+    <div class="nx-flip-grid" id="cardsGrid"></div>
+  </section>
+</main>
+
+<style>
+  @keyframes nxSpin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+  }
+</style>
+
+<script type="module">
+  import { fetchSubtopics, escapeHtml } from '/nexus/js/nexus-api.js';
+
+  const params = new URLSearchParams(window.location.search);
+  const categoryId = params.get('id') || '';
+  const category = params.get('category') || 'Thema';
+  const categoryDesc = params.get('desc') || '';
+  const categoryTags = (params.get('tags') || '').split(',').filter(Boolean);
+  const tagId = params.get('tagId') || '';
+  const isTrend = Boolean(tagId);
+
+  document.title = `${category} — Nexus`;
+  document.getElementById('catTitle').textContent = category;
+  document.getElementById('catCrumb').textContent = category;
+  document.getElementById('catSub').textContent =
+    categoryDesc || 'Swipe oder hoovere über eine Karte, um den Vorspann zu lesen und die Story zu starten.';
+  document.getElementById('catKind').textContent = isTrend ? 'Trend' : 'Überthema';
+  document.getElementById('catEyebrow').querySelector('i').textContent = isTrend ? 'local_fire_department' : 'category';
+
+  const cardsGrid = document.getElementById('cardsGrid');
+  const loadingIndicator = document.getElementById('loadingIndicator');
+  const catMeta = document.getElementById('catMeta');
+  const catCount = document.getElementById('catCount');
+
+  async function loadSubtopics() {
+    loadingIndicator.style.display = 'block';
+    cardsGrid.innerHTML = '';
+    try {
+      const data = await fetchSubtopics(categoryId, category, categoryDesc, categoryTags, tagId);
+      if (data.sub) document.getElementById('catSub').textContent = data.sub;
+      const list = (data.subtopics || []).map((t, i) => ({
+        id: t.id || `topic-${i}`,
+        title: t.title,
+        desc: t.desc || '',
+        tags: t.tags || [],
+        img: t.img || '',
+      }));
+      loadingIndicator.style.display = 'none';
+      renderTopicCards(list);
+    } catch (err) {
+      console.error(err);
+      loadingIndicator.style.display = 'none';
+      renderTopicCards([{
+        id: 'overview',
+        title: `${category}: Überblick`,
+        desc: categoryDesc || 'Überblick zum Thema — Story aus verfügbaren Quellen.',
+        tags: ['Überblick'],
+      }]);
+    }
+  }
+
+  const CARD_IMAGE_POOLS = {
+    wohnen: ['photo-1560518883-ce09059eeffa', 'photo-1502672260266-1c1ef2d93688', 'photo-1560448204-e02f11c3d0e2'],
+    geld: ['photo-1559526324-4b87b5e36e44', 'photo-1579621970563-ebec7560ff3e', 'photo-1611974789855-9c2a0a7236a3'],
+    mental: ['photo-1499209974431-9dddcece7f88', 'photo-1506126613408-eca07ce68773', 'photo-1544367567-0f2fcb009e0b'],
+    uni: ['photo-1523050854058-8df90110c9f1', 'photo-1541339907198-e08756dedf3f', 'photo-1523240795612-9a054b0db644'],
+    liebe: ['photo-1518199266791-5375a83190b7', 'photo-1516589178581-6cd7833ae3b2', 'photo-1529333166437-7750a6dd5a70'],
+    food: ['photo-1504674900247-0877df9cc836', 'photo-1498837167922-ddd27525d352', 'photo-1476224203421-9ac39bcb3327'],
+    reisen: ['photo-1488646953014-85cb44e25828', 'photo-1469854523086-cc02fe5d8800', 'photo-1503220317375-aaad61436b1b'],
+    welt: ['photo-1451187580459-43490279c0fa', 'photo-1529107386315-d1ae38e129c0', 'photo-1446776811953-b23d57bd21aa'],
+    mobilitaet: ['photo-1544620341-11ad80bc3ae6', 'photo-1549399542-7e3f8b79c341', 'photo-1474487548417-781cb71495f3'],
+    sport: ['photo-1574629810360-7efbbe195018', 'photo-1517649763962-0c623066027b', 'photo-1431324155629-1a6deb1dec8d'],
+    konzerte: ['photo-1470229722913-7c0e2dbbafd3', 'photo-1459749411177-0414150660b5', 'photo-1506157786151-b8491531f063'],
+    gaming: ['photo-1542751371-adc38448a05e', 'photo-1511512578047-dfb367046420', 'photo-1493711662062-fa541adb3fc8'],
+    fashion: ['photo-1483985988355-763728e1935b', 'photo-1490481651871-ab68de25d43d', 'photo-1469334031218-e382a71b716b'],
+    creator: ['photo-1611162616475-46b635cb6868', 'photo-1611162616305-c69b3fa7fbe0', 'photo-1598488035139-bdbb2231ce04'],
+    viral: ['photo-1611162618071-b39a2ec055fb', 'photo-1432888622747-4eb9a8f2c293', 'photo-1563986768609-322da13575f3'],
+    streaming: ['photo-1522869635100-9f4c5e86aa37', 'photo-1574375927938-d5a98e8ffe85', 'photo-1598899134739-24c46f58b8c0'],
+    klima: ['photo-1470071459604-3b5ec3a7fe05', 'photo-1466611653911-95081537e5b7', 'photo-1473341303090-48dca24a0a13'],
+    tech: ['photo-1518770660439-4636190af475', 'photo-1485827404703-89b55fcc595e', 'photo-1677442136019-21780ecad995'],
+    politik: ['photo-1529107386315-d1ae38e129c0', 'photo-1541873676-a1813149413c', 'photo-1541872703-74c5e44368f9'],
+    debatte: ['photo-1475721027785-f74eccf877e2', 'photo-1517245386807-bb43f82c33c4', 'photo-1529156069898-49953e39b3ac'],
+    karriere: ['photo-1521737711867-e3b97375f902', 'photo-1454165804606-c3d57bc86b40', 'photo-1552664730-d307ca884978'],
+    wellness: ['photo-1544367567-0f2fcb009e0b', 'photo-1540555700478-4be289fbecef', 'photo-1515377905703-c4788e51af15'],
+    default: ['photo-1504711434969-e33886168f5c', 'photo-1495020689067-6bd819aba35d', 'photo-1586339949916-3e9457bef6d3'],
+  };
+  const CARD_TAG_POOL = {
+    'wohnen-mieten': 'wohnen', 'geld-finanzen': 'geld', 'mental-health': 'mental',
+    'uni-campus': 'uni', 'liebe-beziehung': 'liebe', 'food-trends': 'food',
+    'reisen-urlaub': 'reisen', 'welt-alltag': 'welt', mobilitaet: 'mobilitaet',
+    'sport-fitness': 'sport', 'konzerte-festivals': 'konzerte', gaming: 'gaming',
+    'fashion-mode': 'fashion', 'creator-social': 'creator', 'viral-trends': 'viral',
+    'streaming-serien': 'streaming', 'klima-engagement': 'klima', 'ki-tools': 'tech',
+    'politik-junge': 'politik', 'gesellschaft-debatte': 'debatte',
+    'side-hustle': 'karriere', 'karriere-einstieg': 'karriere', 'wellness-selfcare': 'wellness',
+  };
+  const CARD_KW = [
+    [/wohn|miete|wg|immobil/i, 'wohnen'], [/geld|finanz|zins|börse|gehalt|sparen/i, 'geld'],
+    [/mental|burnout|therapie|stress/i, 'mental'], [/uni|studium|campus|semester/i, 'uni'],
+    [/liebe|beziehung|dating|partner/i, 'liebe'], [/food|essen|rezept|vegan/i, 'food'],
+    [/reise|urlaub|flug|trip/i, 'reisen'], [/bahn|bus|öpnv|e-?auto|mobilität|verkehr/i, 'mobilitaet'],
+    [/sport|fitness|gym|fußball|training/i, 'sport'], [/konzert|festival|musik|tour/i, 'konzerte'],
+    [/gaming|esport|playstation|twitch/i, 'gaming'], [/fashion|mode|outfit|style/i, 'fashion'],
+    [/creator|influencer|youtub|tiktok/i, 'creator'], [/stream|netflix|serie|staffel/i, 'streaming'],
+    [/klima|umwelt|co2|solar|nachhaltig/i, 'klima'], [/\bki\b|chatgpt|tech|software|digital/i, 'tech'],
+    [/wahl|partei|politik|regierung|gesetz/i, 'politik'], [/debatte|meinung|protest|demo/i, 'debatte'],
+    [/job|karriere|bewerbung|praktikum|startup/i, 'karriere'], [/wellness|yoga|self.?care/i, 'wellness'],
+    [/ukraine|gaza|iran|krieg|konflikt|nahost/i, 'welt'],
+  ];
+
+  function cardPoolKey(cat, topic) {
+    const id = tagId || categoryId || '';
+    if (CARD_TAG_POOL[id]) return CARD_TAG_POOL[id];
+    const hay = `${id} ${cat || ''} ${topic.title || ''} ${topic.desc || ''}`;
+    for (const [re, key] of CARD_KW) {
+      if (re.test(hay)) return key;
+    }
+    return 'default';
+  }
+
+  function getStoryImageUrl(cat, topic, usedImages) {
+    // Prefer real article/API image when present and not a generic category stock
+    if (topic.img && (topic.img.startsWith('http') || topic.img.startsWith('/nexus/'))) {
+      if (!topic.img.includes('/nexus/assets/categories/') && !(usedImages && usedImages.has(topic.img))) {
+        return topic.img;
+      }
+    }
+    const poolKey = cardPoolKey(cat, topic);
+    const pool = CARD_IMAGE_POOLS[poolKey] || CARD_IMAGE_POOLS.default;
+    let h = 0;
+    const seed = `${topic.id || ''}|${topic.title || ''}|${cat || ''}`;
+    for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+    const start = h % pool.length;
+    for (let i = 0; i < pool.length; i++) {
+      const url = `https://images.unsplash.com/${pool[(start + i) % pool.length]}?w=1000&q=80&fit=crop&auto=format`;
+      if (!usedImages || !usedImages.has(url)) return url;
+    }
+    return `https://images.unsplash.com/${pool[start]}?w=1000&q=80&fit=crop&auto=format`;
+  }
+
+  function renderTopicCards(list) {
+    const topics = (list.length
+      ? list
+      : [{
+          id: 'overview',
+          title: `${category}: Überblick`,
+          desc: 'Überblick zum Thema — Story aus verfügbaren Quellen.',
+          tags: ['Überblick'],
+        }]).slice(0, 3);
+
+    catCount.textContent = String(topics.length);
+    catMeta.hidden = false;
+
+    cardsGrid.innerHTML = '';
+    const usedCardImages = new Set();
+
+    topics.forEach((topic, i) => {
+      const num = String(i + 1).padStart(2, '0');
+      const imgUrl = getStoryImageUrl(category, topic, usedCardImages);
+      usedCardImages.add(imgUrl);
+      
+      const storyParams = new URLSearchParams({
+        id: categoryId,
+        category,
+        title: topic.title,
+        desc: topic.desc || '',
+        tags: (topic.tags || []).join(','),
+      });
+      if (tagId) storyParams.set('tagId', tagId);
+      const fullStory = '/nexus/story?' + storyParams.toString();
+      storyParams.set('href', fullStory);
+      const storyUrl = '/nexus/story-entry?' + storyParams.toString();
+
+      const card = document.createElement('div');
+      card.className = 'nx-flip-card-wrap';
+      card.tabIndex = 0;
+      card.setAttribute('role', 'article');
+      card.setAttribute('aria-label', `Unterthema ${num}: ${topic.title}`);
+
+      const auraRings = Array.from({ length: 5 }, (_, idx) => 
+        `<div class="nx-flip-aura-ring" style="animation-delay: ${idx * 0.35}s"></div>`
+      ).join('');
+
+      card.innerHTML = `
+        <div class="nx-flip-card-inner">
+          <!-- FRONT: Image-behind-text + Bold Title only (100% responsive, 0% cutoff) -->
+          <div class="nx-flip-card-front">
+            <div class="nx-flip-bg-media">
+              <img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(topic.title)}" class="nx-flip-bg-img" />
+              <div class="nx-flip-bg-overlay"></div>
+            </div>
+
+            <div class="nx-flip-aura-wrap">
+              ${auraRings}
+            </div>
+
+            <div class="nx-flip-front-header">
+              <span class="nx-flip-num-pill">${num} · UNTERTHEMA</span>
+              <div class="nx-flip-icon-disc" title="Karte umdrehen">
+                <i class="ti ti-repeat"></i>
+              </div>
+            </div>
+
+            <div class="nx-flip-front-body">
+              <h3 class="nx-flip-title">${escapeHtml(topic.title)}</h3>
+            </div>
+
+            <div class="nx-flip-front-footer">
+              <span class="nx-flip-hint">
+                <i class="ti ti-rotate-2"></i> Umdrehen für Vorspann & Story
+              </span>
+              <span style="font-size: 11px; opacity: 0.75; text-transform: uppercase; letter-spacing: 1px; font-weight: 600;">${escapeHtml(category)}</span>
+            </div>
+          </div>
+
+          <!-- BACK -->
+          <div class="nx-flip-card-back">
+            <div class="nx-flip-back-content">
+              <h3 class="nx-flip-back-title">${escapeHtml(topic.title)}</h3>
+              <p class="nx-flip-back-desc">${escapeHtml(topic.desc || 'Vorspann und relevante Hintergründe zu diesem Unterthema.')}</p>
+              <div class="nx-flip-features">
+                <div class="nx-flip-feature-item"><i class="ti ti-news"></i><span>News & Faktencheck</span></div>
+                <div class="nx-flip-feature-item"><i class="ti ti-chart-dots"></i><span>Infografiken & Daten</span></div>
+                <div class="nx-flip-feature-item"><i class="ti ti-sparkles"></i><span>KI-kuratiertes Deep Briefing</span></div>
+              </div>
+            </div>
+
+            <div class="nx-flip-back-footer">
+              <a class="nx-flip-cta-btn" href="${escapeHtml(storyUrl)}">
+                <span>Story starten</span>
+                <i class="ti ti-arrow-right"></i>
+              </a>
+            </div>
+          </div>
+        </div>
+      `;
+
+      card.addEventListener('click', (e) => {
+        if (!e.target.closest('.nx-flip-cta-btn')) {
+          card.classList.toggle('is-flipped');
+        }
+      });
+
+      card.addEventListener('keydown', (e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('.nx-flip-cta-btn')) {
+          e.preventDefault();
+          card.classList.toggle('is-flipped');
+        }
+      });
+
+      cardsGrid.appendChild(card);
+    });
+  }
+
+  loadSubtopics();
+</script>
+</body>
+</html>

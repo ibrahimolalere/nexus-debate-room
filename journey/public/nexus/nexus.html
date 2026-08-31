@@ -1,0 +1,1390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <link rel="manifest" href="/nexus/manifest.json" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Nexus — Discover</title>
+  <meta name="theme-color" content="#0a0c1a" />
+  <script src="/nexus/js/theme-boot.js"></script>
+  <script src="/nexus/js/atmosphere.js"></script>
+  <link rel="stylesheet" href="/nexus/css/theme.css" />
+  <link rel="stylesheet" href="/nexus/css/nexus-ui.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0" />
+  <style>
+    /* Single top inset under floating pill — do not also pad body.nx-hub */
+    body.nx-hub {
+      padding-top: 0;
+      overflow-x: hidden;
+    }
+
+    /* Hub-local field retired — shared #nxAtmosphere from atmosphere.js */
+    #particleField { display: none !important; }
+    /* overflow visible so sphere auras are never hard-clipped by the app shell */
+    .app  { position: relative; z-index: 1; overflow-x: clip; overflow-y: visible; }
+
+    .hub-brand {
+      text-align: center;
+      padding: 8px 16px 0;
+    }
+    .hub-brand-kicker {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 2.5px;
+      text-transform: uppercase;
+      color: var(--md-sys-color-primary);
+      margin-bottom: 6px;
+    }
+    .hub-brand-title {
+      font-size: clamp(32px, 5vw, 44px);
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      color: var(--md-sys-color-on-surface);
+      line-height: 1.15;
+    }
+    .hub-brand-sub,
+    .hub-brand-hint {
+      margin-top: 8px;
+      font-size: 14px;
+      color: var(--md-sys-color-on-surface-variant);
+      max-width: 420px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+    html[data-theme='light'] .hub-brand-title { color: #0f172a !important; }
+    html[data-theme='light'] .hub-brand-hint,
+    html[data-theme='light'] .hub-brand-sub { color: #334155 !important; }
+    html[data-theme='light'] .hub-brand-kicker { color: #0284c7 !important; }
+    html[data-theme='light'] #btnRefreshOrbit {
+      color: #0369a1 !important;
+      background: rgba(2, 132, 199, 0.12) !important;
+      border-color: rgba(2, 132, 199, 0.35) !important;
+    }
+
+    .app { padding-top: var(--header-offset, calc(var(--header-h, 52px) + var(--header-top, 12px) + var(--safe-top, 0px) + 8px)); }
+    .main { padding: 0 12px 10px; overflow: visible; }
+    /* Brand stays above the orbit — never covered by bubbles */
+    .hub-brand {
+      position: relative;
+      z-index: 6;
+      padding: 0 16px !important;
+      margin: 0 0 8px !important;
+    }
+
+    .hub-network {
+      position: relative;
+      z-index: 1;
+      /* Full-stage field — bubbles can spread across the whole screen */
+      width: min(1560px, 100%);
+      min-height: 680px;
+      margin: -12px auto 0;
+      perspective: 1400px;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      overflow: visible;
+    }
+    @media (max-width: 720px) {
+      .app { padding-top: var(--header-offset, calc(var(--header-h, 52px) + var(--header-top, 10px) + var(--safe-top, 0px) + 8px)); overflow-x: hidden; }
+      .main { padding: 0 4px 20px; overflow: visible; }
+      .hub-brand {
+        padding: 0 10px 4px !important;
+        margin: 0 0 8px !important;
+        z-index: 6;
+      }
+      .hub-network {
+        /* Full phone width — wider canvas = usable horizontal FOV (prevents side clipping) */
+        width: 100%;
+        max-width: none;
+        min-height: 0;
+        margin: 6px 0 24px;
+        overflow: visible;
+      }
+    }
+    .hub-network.is-dragging {
+      cursor: grabbing;
+    }
+    .hub-space {
+      position: absolute; inset: 0;
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+    #hubSpaceBg { pointer-events: none; }
+    .hub-ring {
+      position: absolute; transform: translate(-50%,-50%) translateZ(-100px);
+      border-radius: 50%;
+      border: 1px dashed;
+      pointer-events: none;
+    }
+
+    .hub-dot {
+      position: absolute; width: 6px; height: 6px; border-radius: 50%;
+      transform: translateZ(-100px);
+    }
+
+    .hub-node {
+      position: absolute;
+      transform: translate(-50%, -50%) translateZ(var(--z, 0px));
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-decoration: none; cursor: pointer;
+      animation: hubFloat 5.2s ease-in-out infinite;
+      transform-style: preserve-3d;
+    }
+    @keyframes hubFloat {
+      0%, 100% { margin-top: 0px; }
+      50%      { margin-top: -8px; }
+    }
+    
+    @keyframes hubPulse3d {
+      0%, 100% { transform: scale(1) translateZ(0px); }
+      50%      { transform: scale(1.05) translateZ(16px); }
+    }
+
+    .hub-bubble {
+      position: relative; border-radius: 50%; overflow: hidden;
+      background: radial-gradient(circle at 35% 25%, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0.15) 45%, rgba(255, 255, 255, 0.05) 100%);
+      -webkit-backdrop-filter: blur(32px) saturate(2) brightness(1.2);
+      backdrop-filter: blur(32px) saturate(2) brightness(1.2);
+      box-shadow:
+        0 18px 48px rgba(0, 0, 0, 0.5),
+        inset 0 2px 4px rgba(255, 255, 255, 0.8),
+        inset 0 -8px 16px rgba(0, 0, 0, 0.4),
+        0 0 30px rgba(255, 255, 255, 0.2);
+      border: 1.5px solid rgba(255, 255, 255, 0.55);
+      transition: box-shadow 0.35s ease, background 0.35s ease, transform 0.35s ease;
+      transform-style: preserve-3d;
+      animation: hubPulse3d 5.5s ease-in-out infinite;
+    }
+    .hub-node:hover .hub-bubble {
+      animation-play-state: paused;
+      box-shadow:
+        0 22px 55px rgba(0, 0, 0, 0.6),
+        inset 0 3px 6px rgba(255, 255, 255, 0.9),
+        inset 0 -8px 20px rgba(0, 0, 0, 0.45),
+        0 0 45px rgba(255, 255, 255, 0.35);
+    }
+    /* 3D Glass Specular Reflection Highlight Arc */
+    .hub-bubble::before {
+      content: ''; position: absolute;
+      top: 4%; left: 8%; width: 84%; height: 44%;
+      border-radius: 50%;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.7) 0%, rgba(255, 255, 255, 0.05) 80%, transparent 100%);
+      pointer-events: none; z-index: 4;
+      mask-image: radial-gradient(ellipse at top, black 40%, transparent 75%);
+      -webkit-mask-image: radial-gradient(ellipse at top, black 40%, transparent 75%);
+    }
+    /* 3D Glass Bottom Rim Caustic Glow */
+    .hub-bubble::after {
+      content: ''; position: absolute; inset: 0; border-radius: 50%;
+      box-shadow: inset 0 -4px 10px rgba(255, 255, 255, 0.4);
+      pointer-events: none; z-index: 4;
+    }
+
+    .hub-node:hover .hub-bubble {
+      transform: scale(2.0) translateZ(60px) rotateY(-8deg) rotateX(6deg);
+      background: radial-gradient(circle at 35% 25%, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.18) 50%, rgba(255, 255, 255, 0.08) 100%);
+      box-shadow:
+        0 22px 55px rgba(33, 155, 239, 0.45),
+        inset 0 3px 6px rgba(255, 255, 255, 0.9),
+        inset 0 -8px 18px rgba(0, 0, 0, 0.25),
+        0 0 36px rgba(33, 155, 239, 0.4);
+    }
+    .hub-node:hover { z-index: 30; animation-play-state: paused; }
+
+    /* 3D Controls Badge */
+    .hub-3d-hint {
+      position: absolute; top: 12px; right: 16px; z-index: 20;
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(10, 14, 30, 0.65);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 999px; padding: 6px 14px;
+      font-size: 11px; font-weight: 500; color: rgba(255, 255, 255, 0.9);
+      box-shadow: 0 4px 18px rgba(0,0,0,0.35);
+      pointer-events: auto;
+    }
+    .hub-3d-tag { display: flex; align-items: center; gap: 5px; }
+    .hub-3d-tag i { color: var(--md-sys-color-primary); font-size: 13px; }
+    .hub-3d-reset {
+      background: rgba(255, 255, 255, 0.15);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      color: #fff; border-radius: 999px;
+      padding: 3px 10px; font-size: 10px; font-weight: 600;
+      cursor: pointer; transition: all 0.2s ease;
+      display: flex; align-items: center; gap: 4px;
+    }
+    .hub-3d-reset:hover {
+      background: rgba(255, 255, 255, 0.35);
+      transform: scale(1.06);
+    }
+
+    .hub-canvas, .hub-img {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      display: block; border-radius: 50%;
+    }
+    .hub-img {
+      object-fit: cover;
+      opacity: 0; transform: scale(1.2);
+      filter: saturate(1.15) brightness(0.72);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+    .hub-node:hover .hub-img { opacity: 0.68; transform: scale(1); }
+
+    .hub-center { z-index: 3; --z: 90px; }
+    .hub-center .hub-bubble { width: 190px; height: 190px; }
+
+    .hub-topic { z-index: 2; }
+    .hub-inner { --z: 50px; }
+    .hub-inner .hub-bubble { width: 140px; height: 140px; }
+    .hub-outer { --z: 15px; }
+    .hub-outer .hub-bubble { width: 115px; height: 115px; }
+
+    .hub-btn {
+      position: absolute; top: 100%; left: 50%;
+      transform: translate(-50%, 4px);
+      display: flex; align-items: center; gap: 6px;
+      background: var(--nx-glass-bg);
+      -webkit-backdrop-filter: var(--nx-glass-blur);
+      backdrop-filter: var(--nx-glass-blur);
+      border: 1px solid var(--nx-glass-border);
+      color: var(--md-sys-color-on-surface);
+      font-size: 11px; font-weight: 600; letter-spacing: 0.3px;
+      padding: 8px 14px; border-radius: 999px; white-space: nowrap;
+      box-shadow: var(--nx-glass-shadow);
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.3,1.4,0.5,1);
+      z-index: 6;
+    }
+    .hub-btn i { font-size: 12px; color: var(--md-sys-color-primary); }
+    .hub-node:hover .hub-btn { opacity: 1; pointer-events: auto; }
+    .hub-center:hover .hub-btn { transform: translate(-50%, 96px); }
+    .hub-inner:hover  .hub-btn { transform: translate(-50%, 73px); }
+    .hub-outer:hover  .hub-btn { transform: translate(-50%, 57px); }
+    .hub-center .hub-btn {
+      font-size: 12.5px; padding: 9px 18px;
+      background: linear-gradient(160deg, var(--nx-accent-soft), var(--nx-accent));
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.4);
+      box-shadow: var(--nx-elev-cta);
+    }
+    .hub-center .hub-btn i { color: #fff; }
+
+    .hub-toast {
+      position: fixed; left: 50%; bottom: 40px; z-index: 500;
+      transform: translate(-50%, 12px);
+      background: var(--nx-glass-bg-strong);
+      -webkit-backdrop-filter: var(--nx-glass-blur);
+      backdrop-filter: var(--nx-glass-blur);
+      border: 1px solid var(--nx-glass-border);
+      color: var(--md-sys-color-on-surface);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 12px 22px; border-radius: 16px;
+      box-shadow: var(--nx-glass-shadow-lg);
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .hub-toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    @media (max-width: 640px) {
+      .hub-brand { padding: 0 10px !important; margin: 0 !important; }
+      .hub-brand-title { font-size: clamp(20px, 6.5vw, 28px) !important; }
+      .hub-brand-sub { font-size: 12px; padding: 0 6px; }
+      .hub-brand-kicker { font-size: 10px !important; margin-bottom: 0 !important; }
+      .hub-network { margin: 6px 0 24px; width: 100%; max-width: none; min-height: 0; }
+      .hub-center .hub-bubble { width: 130px; height: 130px; }
+      .hub-inner .hub-bubble  { width: 100px; height: 100px; }
+      .hub-outer .hub-bubble  { width: 80px;  height: 80px; }
+      .hub-bubble {
+        background: rgba(255, 255, 255, 0.22);
+        border-color: rgba(255, 255, 255, 0.5);
+        backdrop-filter: blur(20px) saturate(1.5);
+      }
+      .hub-btn {
+        font-size: 10px;
+        padding: 7px 12px;
+        background: var(--nx-glass-bg-strong);
+      }
+      .hub-center:hover .hub-btn { transform: translate(-50%, 67px); }
+      .hub-inner:hover  .hub-btn { transform: translate(-50%, 52px); }
+      .hub-outer:hover  .hub-btn { transform: translate(-50%, 41px); }
+      .journey {
+        margin: 0 4px;
+        padding: 14px 14px 16px;
+        border-radius: 20px;
+      }
+    }
+
+    .journey {
+      background: var(--nx-glass-bg);
+      -webkit-backdrop-filter: var(--nx-glass-blur);
+      backdrop-filter: var(--nx-glass-blur);
+      border: 1px solid var(--nx-glass-border);
+      border-radius: 24px;
+      padding: 18px 24px 20px;
+      box-shadow: var(--nx-glass-shadow);
+    }
+    .journey-hdr {
+      display: flex; align-items: center; gap: 12px; margin-bottom: 20px;
+    }
+    .journey-hdr span { font-size: 10px; letter-spacing: 3px; text-transform: uppercase; color: var(--md-sys-color-on-surface-variant); }
+    .journey-hdr em   { font-style: normal; font-size: 10px; color: var(--md-sys-color-on-surface-variant); letter-spacing: 1px; opacity: 0.7; }
+
+    .jsteps { display: flex; align-items: flex-start; }
+    .jstep  { flex: 1; display: flex; flex-direction: column; align-items: center; }
+    .jline  { flex: 1; height: 1px; background: var(--nx-glass-border-soft); margin-top: 16px; }
+
+    .jcircle {
+      width: 32px; height: 32px; border-radius: 50%;
+      border: 1px solid var(--nx-glass-border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 500; color: var(--md-sys-color-on-surface-variant);
+      background: var(--nx-glass-bg-soft);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+      margin-bottom: 7px; position: relative; z-index: 1;
+    }
+    .jcircle.here {
+      border-color: color-mix(in srgb, var(--md-sys-color-primary) 70%, white);
+      color: white;
+      background: rgba(33, 155, 239, 0.35);
+      box-shadow: 0 0 18px rgba(33, 155, 239, 0.45);
+    }
+
+    .jlabel { font-size: 11px; color: var(--md-sys-color-on-surface-variant); text-align: center; line-height: 1.3; }
+    .jsub   { font-size: 10px; color: var(--md-sys-color-on-surface-variant); text-align: center; margin-top: 2px; opacity: 0.7; }
+    .jhere  { font-size: 9px; color: var(--md-sys-color-primary); letter-spacing: 0.5px; margin-top: 3px; text-align: center; }
+
+    .statusbar {
+      display: flex; justify-content: center; gap: 36px;
+      padding: 14px 0 0;
+      border-top: 1px solid var(--nx-glass-border-soft);
+      margin-top: 20px;
+    }
+    .si { display: flex; align-items: center; gap: 7px; font-size: 10px; color: var(--md-sys-color-on-surface-variant); letter-spacing: 0.4px; }
+    .si i { font-size: 13px; color: var(--md-sys-color-on-surface-variant); }
+    .sdot { width: 6px; height: 6px; border-radius: 50%; background: #4CAF82; box-shadow: 0 0 6px rgba(76,175,130,0.6); }
+
+    @media (max-width: 860px) {
+      .main { padding: 16px; }
+    }
+  </style>
+</head>
+<body class="nx-hub nx-md">
+
+<canvas id="particleField"></canvas>
+<div id="nx-header"></div>
+<script src="/nexus/js/header.js"></script>
+<script src="/nexus/js/orbit-spheres-3d.js"></script>
+
+<div class="app">
+
+  <div class="main">
+
+    <header class="hub-brand" style="text-align: center;">
+      <p class="hub-brand-kicker" style="margin: 0 0 1px; font-size: 11px; letter-spacing: 2.5px; text-transform: uppercase;">Nexus Discover</p>
+      <h1 class="hub-brand-title" style="margin: 0 0 2px; font-size: clamp(22px, 4.5vw, 30px); font-weight: 700; line-height: 1.15; color: var(--md-sys-color-on-surface);">Themen im Orbit</h1>
+      <div class="hub-brand-row" style="display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 2px; flex-wrap: wrap;">
+        <span class="hub-brand-hint" style="font-size: 12.5px; color: var(--md-sys-color-on-surface-variant); font-weight: 500;">Tippe eine Kugel, um KI-Stories zu verdichten</span>
+        <button type="button" id="btnRefreshOrbit" class="md-chip" style="cursor:pointer; display:inline-flex; align-items:center; gap:5px; padding:4px 12px; border-radius:20px; font-size:11.5px; font-weight:600; color: var(--md-sys-color-primary); border: 1px solid color-mix(in srgb, var(--md-sys-color-primary) 35%, transparent); background: color-mix(in srgb, var(--md-sys-color-primary) 12%, transparent); backdrop-filter:blur(10px); transition:all 0.2s ease;">
+          <i class="material-symbols-rounded" translate="no" style="font-size:14px;">refresh</i>
+          <span class="btn-text">Neu mischen</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="hub-network" id="hubNetwork">
+     <div class="hub-space" id="hubSpaceBg">
+      <!-- Concentric Orbit Ring Track (72% diameter = 36% radius) -->
+      <div class="hub-ring" style="left:50%; top:50%; width:72%; height:72%; border: 1.5px dashed rgba(33,155,239,0.35); border-radius: 50%;"></div>
+      <div class="hub-ring" style="left:50%; top:50%; width:86%; height:86%; border: 1px solid rgba(155,138,245,0.18); border-radius: 50%;"></div>
+     </div>
+     <div class="hub-space" id="hubSpaceFg">
+      <!-- topics injected by live API -->
+     </div>
+    </div>
+
+    <div class="hub-toast" id="hubToast"></div>
+
+    <!-- NEXUS AI CHATBOT ASSISTANT (STARTPAGE DIRECT EMBED) -->
+    <div class="nxa-orb-wrap" id="nxaOrb" onclick="toggleNxa()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleNxa();}" title="Nexus AI Chatbot öffnen" role="button" tabindex="0" aria-haspopup="dialog" aria-expanded="false" aria-label="Nexus AI Chatbot öffnen">
+      <canvas class="nxa-canvas" id="nxaCanvas"></canvas>
+      <div class="nxa-eyes">
+        <div class="nxa-eye"></div>
+        <div class="nxa-eye"></div>
+      </div>
+      <div class="nxa-pulse"></div>
+    </div>
+
+    <div class="nxa-dialog" id="nxaDialog" role="dialog" aria-modal="true" aria-label="Nexus AI Chatbot" aria-hidden="true">
+      <div class="nxa-dialog-header">
+        <span class="nxa-dialog-title">NEXUS AI CHATBOT</span>
+        <span class="nxa-ai-badge"><i class="ti ti-sparkles"></i> AI</span>
+        <button class="nxa-close" onclick="toggleNxa()" aria-label="Nexus Chatbot schließen"><i class="ti ti-x"></i></button>
+      </div>
+      <div class="nxa-dialog-body" id="nxaChatHistory" style="max-height: 280px; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px;">
+        <div class="nxa-mini-orb">
+          <div class="nxa-mini-eye"></div>
+          <div class="nxa-mini-eye"></div>
+        </div>
+        <p class="nxa-greeting">Hallo! <span>👋</span> Ich bin dein Nexus KI-Journalismus-Assistent.</p>
+        <p class="nxa-text">Frag mich alles zu aktuellen News, Trends, Studien oder den Orbit-Themen!</p>
+      </div>
+      <div class="nxa-input-row" style="padding: 12px; display: flex; gap: 8px; border-top: 1px solid rgba(255,255,255,0.1);">
+        <input class="nxa-input" id="nxaInput" type="text" placeholder="Frag mich etwas..." style="flex: 1; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; padding: 10px 14px; color: #fff; font-size: 13px;" />
+        <button class="nxa-send" id="nxaSendBtn" onclick="sendNxaMessage()" style="width: 40px; height: 40px; border-radius: 12px; background: #7B5CE5; border: none; color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center;"><i class="ti ti-arrow-up"></i></button>
+      </div>
+    </div>
+
+    <style>
+      .nxa-orb-wrap {
+        position: fixed; bottom: 28px; right: 28px; z-index: 1000;
+        width: 68px; height: 68px; cursor: pointer; border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        animation: nxaBounce 2.6s cubic-bezier(0.36, 0.07, 0.19, 0.97) infinite;
+      }
+      @keyframes nxaBounce {
+        0%, 80%, 100% { transform: translateY(0px); }
+        20% { transform: translateY(-9px); }
+        48% { transform: translateY(-8px); }
+      }
+      .nxa-canvas { position: absolute; inset: 0; border-radius: 50%; width: 100%; height: 100%; }
+      .nxa-eyes { position: relative; z-index: 2; display: flex; gap: 12px; align-items: center; margin-top: -10px; }
+      .nxa-eye { width: 8px; height: 8px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #b0e8ff, #00C8FF 60%, #0090cc); box-shadow: 0 0 8px 3px rgba(0,200,255,0.7); }
+      .nxa-pulse { position: absolute; inset: -4px; border-radius: 50%; z-index: 0; border: 1.5px solid rgba(123,92,229,0.35); animation: nxaPulse 2.4s ease-in-out infinite; }
+      @keyframes nxaPulse { 0%,100% { transform: scale(1); opacity: 0.5; } 50% { transform: scale(1.15); opacity: 0.15; } }
+      .nxa-dialog {
+        position: fixed; bottom: 108px; right: 28px; z-index: 999; width: 320px;
+        background: rgba(10, 9, 38, 0.94); border: 1px solid rgba(123,92,229,0.35); border-radius: 20px;
+        backdrop-filter: blur(24px); box-shadow: 0 16px 50px rgba(0,0,0,0.7);
+        opacity: 0; pointer-events: none; transform: translateY(12px) scale(0.96); transition: all 0.22s ease;
+      }
+      .nxa-dialog.open { opacity: 1; pointer-events: all; transform: translateY(0) scale(1); }
+      .nxa-dialog-header { display: flex; align-items: center; gap: 8px; padding: 14px 16px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+      .nxa-dialog-title { font-size: 10.5px; font-weight: 700; letter-spacing: 2px; color: rgba(255,255,255,0.7); text-transform: uppercase; flex: 1; }
+      .nxa-ai-badge { font-size: 9px; font-weight: 600; letter-spacing: 1px; color: #00C8FF; border: 1px solid rgba(0,200,255,0.35); border-radius: 20px; padding: 2px 8px; display: flex; align-items: center; gap: 4px; }
+      .nxa-close { background: none; border: none; cursor: pointer; color: rgba(255,255,255,0.4); font-size: 16px; }
+      .nxa-mini-orb { width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle at 38% 32%, rgba(120,80,220,0.55) 0%, transparent 55%); display: flex; align-items: center; justify-content: center; margin: 0 auto 6px; }
+      .nxa-mini-eye { width: 5px; height: 5px; border-radius: 50%; background: #00C8FF; box-shadow: 0 0 6px #00C8FF; margin: 0 3px; }
+      .nxa-greeting { font-size: 13.5px; font-weight: 600; color: #fff; text-align: center; margin: 0; }
+      .nxa-text { font-size: 12.5px; color: rgba(255,255,255,0.7); text-align: center; margin: 0; line-height: 1.45; }
+    </style>
+
+    <script>
+      function toggleNxa() {
+        const dialog = document.getElementById('nxaDialog');
+        if (!dialog) return;
+        const isOpen = dialog.classList.toggle('open');
+        const orb = document.getElementById('nxaOrb');
+        if (orb) orb.setAttribute('aria-expanded', String(isOpen));
+      }
+      window.toggleNxa = toggleNxa;
+
+      async function sendNxaMessage() {
+        const input = document.getElementById('nxaInput');
+        const history = document.getElementById('nxaChatHistory');
+        const text = input.value.trim();
+        if (!text) return;
+        input.value = '';
+
+        const userDiv = document.createElement('div');
+        userDiv.style.cssText = 'align-self: flex-end; background: rgba(123,92,229,0.35); border: 1px solid rgba(140,120,255,0.4); padding: 8px 12px; border-radius: 12px; font-size: 12.5px; color: #fff; max-width: 85%; margin-top: 6px;';
+        userDiv.textContent = text;
+        history.appendChild(userDiv);
+        history.scrollTop = history.scrollHeight;
+
+        const typingDiv = document.createElement('div');
+        typingDiv.style.cssText = 'align-self: flex-start; background: rgba(255,255,255,0.08); padding: 8px 12px; border-radius: 12px; font-size: 12px; color: rgba(255,255,255,0.6); margin-top: 6px;';
+        typingDiv.textContent = 'Nexus KI recherchiert im Korpus ...';
+        history.appendChild(typingDiv);
+        history.scrollTop = history.scrollHeight;
+
+        try {
+          const res = await fetch('/api/nexus/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: text })
+          });
+          const data = await res.json();
+          typingDiv.remove();
+          const aiDiv = document.createElement('div');
+          aiDiv.style.cssText = 'align-self: flex-start; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.18); padding: 10px 14px; border-radius: 14px; font-size: 13px; color: #fff; line-height: 1.45; max-width: 90%; margin-top: 6px;';
+          aiDiv.textContent = data.result || data.error || 'Dazu habe ich im Moment keine Daten.';
+          history.appendChild(aiDiv);
+          history.scrollTop = history.scrollHeight;
+        } catch (err) {
+          typingDiv.remove();
+          const errDiv = document.createElement('div');
+          errDiv.style.cssText = 'align-self: flex-start; color: #ff6b6b; font-size: 12px; margin-top: 6px;';
+          errDiv.textContent = 'Verbindungsfehler beim Chatbot.';
+          history.appendChild(errDiv);
+        }
+      }
+      window.sendNxaMessage = sendNxaMessage;
+    </script>
+
+    <script>
+      (function () {
+        function fitFont(ctx, text, maxWidth, startSize) {
+          let size = startSize;
+          while (size > 7) {
+            ctx.font = `600 ${size}px Poppins,system-ui,sans-serif`;
+            if (ctx.measureText(text).width <= maxWidth) break;
+            size -= 1;
+          }
+          return size;
+        }
+
+        function drawGlassBubble(canvas, glow, label) {
+          const dpr = window.devicePixelRatio || 1;
+          const size = canvas.clientWidth;
+          if (!size) return;
+          canvas.width = size * dpr;
+          canvas.height = size * dpr;
+          const ctx = canvas.getContext('2d');
+          ctx.scale(dpr, dpr);
+
+          const r = size / 2, cx = r, cy = r;
+          const [gr, gg, gb] = glow;
+
+          ctx.clearRect(0, 0, size, size);
+
+          // 1. 3D Spherical Volume Base (Clay & Glass Hybrid Shading)
+          const tint = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.05, cx, cy, r);
+          tint.addColorStop(0, `rgba(${Math.min(255, gr + 60)},${Math.min(255, gg + 60)},${Math.min(255, gb + 60)},0.55)`);
+          tint.addColorStop(0.3, `rgba(${gr},${gg},${gb},0.42)`);
+          tint.addColorStop(0.65, `rgba(${Math.max(0, gr - 40)},${Math.max(0, gg - 40)},${Math.max(0, gb - 40)},0.25)`);
+          tint.addColorStop(0.9, 'rgba(8, 10, 24, 0.6)');
+          tint.addColorStop(1, `rgba(${gr},${gg},${gb},0.45)`);
+          ctx.beginPath();
+          ctx.arc(cx, cy, r - 1.5, 0, Math.PI * 2);
+          ctx.fillStyle = tint;
+          ctx.fill();
+
+          // 2. 3D Ambient Occlusion Shadow Arc (Deepens Sphere Curvature)
+          const edgeShadow = ctx.createRadialGradient(cx, cy, r * 0.55, cx, cy, r);
+          edgeShadow.addColorStop(0, 'rgba(0,0,0,0)');
+          edgeShadow.addColorStop(0.75, 'rgba(0,0,0,0.25)');
+          edgeShadow.addColorStop(1, 'rgba(0,0,0,0.65)');
+          ctx.beginPath();
+          ctx.arc(cx, cy, r - 1.5, 0, Math.PI * 2);
+          ctx.fillStyle = edgeShadow;
+          ctx.fill();
+
+          // 3. 3D Primary Point Light Specular Spot (Top-Left Highlight)
+          const specular = ctx.createRadialGradient(
+            cx - r * 0.35, cy - r * 0.38, 0,
+            cx - r * 0.22, cy - r * 0.22, r * 0.58
+          );
+          specular.addColorStop(0, 'rgba(255,255,255,0.95)');
+          specular.addColorStop(0.25, 'rgba(255,255,255,0.5)');
+          specular.addColorStop(0.65, 'rgba(255,255,255,0.12)');
+          specular.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.beginPath();
+          ctx.arc(cx, cy, r - 1.5, 0, Math.PI * 2);
+          ctx.fillStyle = specular;
+          ctx.fill();
+
+          // 4. 3D Bottom-Right Refractive Caustic Flare
+          const bottomCaustic = ctx.createRadialGradient(
+            cx + r * 0.38, cy + r * 0.38, 0,
+            cx + r * 0.22, cy + r * 0.22, r * 0.65
+          );
+          bottomCaustic.addColorStop(0, `rgba(${Math.min(255, gr + 40)},${Math.min(255, gg + 40)},${Math.min(255, gb + 40)},0.75)`);
+          bottomCaustic.addColorStop(0.45, 'rgba(255,255,255,0.3)');
+          bottomCaustic.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.beginPath();
+          ctx.arc(cx, cy, r - 1.5, 0, Math.PI * 2);
+          ctx.fillStyle = bottomCaustic;
+          ctx.fill();
+
+          // 5. Crisp 3D Glass Rim Outline
+          ctx.beginPath();
+          ctx.arc(cx, cy, r - 1.5, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(${Math.min(255, gr + 80)},${Math.min(255, gg + 80)},${Math.min(255, gb + 80)},0.55)`;
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+
+          // 6. 3D Embossed Label Typography
+          if (label) {
+            const label2 = label.toUpperCase();
+            const fitted = fitFont(ctx, label2, r * 1.55, Math.round(size * 0.16));
+            ctx.font = `700 ${fitted}px Poppins,system-ui,sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            const tw = ctx.measureText(label2).width;
+            const padX = 10, padY = 5;
+            ctx.fillStyle = 'rgba(8, 10, 24, 0.65)';
+            ctx.beginPath();
+            if (ctx.roundRect) {
+              ctx.roundRect(cx - tw / 2 - padX, cy - fitted / 2 - padY, tw + padX * 2, fitted + padY * 2, 8);
+            } else {
+              ctx.rect(cx - tw / 2 - padX, cy - fitted / 2 - padY, tw + padX * 2, fitted + padY * 2);
+            }
+            ctx.fill();
+
+            ctx.shadowColor = 'rgba(0,0,0,0.9)';
+            ctx.shadowBlur = 14;
+            ctx.shadowOffsetY = 2;
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillText(label2, cx, cy);
+            ctx.shadowBlur = 0;
+            ctx.shadowOffsetY = 0;
+          }
+        }
+
+        function renderAllBubbles() {
+          document.querySelectorAll('.hub-node').forEach(node => {
+            const canvas = node.querySelector('.hub-canvas');
+            const glow = node.dataset.glow.split(',').map(Number);
+            drawGlassBubble(canvas, glow, node.dataset.label);
+          });
+        }
+        renderAllBubbles();
+        window.addEventListener('resize', renderAllBubbles);
+
+        document.querySelectorAll('.hub-node').forEach(node => {
+          const btn = document.createElement('span');
+          btn.className = 'hub-btn';
+          btn.innerHTML = 'Mehr erfahren <i class="ti ti-arrow-right"></i>';
+          node.appendChild(btn);
+        });
+
+        const toast = document.getElementById('hubToast');
+        let toastTimer;
+        function showHubToast(msg) {
+          toast.textContent = msg;
+          toast.classList.add('show');
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+        }
+
+        /* Dynamic circular layout helper — evenly space N bubbles around orbit circle */
+        function getCircularSlots(count) {
+          const slots = [];
+          const rx = 36; // 36% horizontal radius from center 50%
+          const ry = 36; // 36% vertical radius from center 50%
+          const glowColors = [
+            '33,155,239',
+            '155,138,245',
+            '244,114,182',
+            '107,196,245',
+            '196,181,253',
+            '255,201,168',
+            '33,155,239',
+            '155,138,245'
+          ];
+
+          for (let i = 0; i < count; i++) {
+            // Start at top (12 o'clock: -PI/2) and rotate clockwise around circle
+            const angle = -Math.PI / 2 + (i * 2 * Math.PI) / count;
+            const left = (50 + rx * Math.cos(angle)).toFixed(1) + '%';
+            const top = (50 + ry * Math.sin(angle)).toFixed(1) + '%';
+            const delay = (-(i * 0.45)).toFixed(1) + 's';
+            const glow = glowColors[i % glowColors.length];
+            slots.push({ left, top, delay, glow, ring: 'hub-outer' });
+          }
+          return slots;
+        }
+
+        const TOPIC_SLOTS = getCircularSlots(8);
+        /* Distinct RGB glows — one clear hue per category / bubble */
+        const BUBBLE_GLOW_PALETTE = [
+          '33,155,239',   // sky blue
+          '155,138,245',  // violet
+          '244,114,182',  // pink
+          '52,211,153',   // emerald
+          '255,158,67',   // amber
+          '56,189,248',   // cyan
+          '248,113,113',  // coral
+          '196,181,253',  // lavender
+        ];
+        const GLOW_BY_ID = {
+          'politik-welt': BUBBLE_GLOW_PALETTE[0],
+          'klima-umwelt': BUBBLE_GLOW_PALETTE[5],
+          'innovation-tech': BUBBLE_GLOW_PALETTE[1],
+          'gesellschaft': BUBBLE_GLOW_PALETTE[2],
+          'wirtschaft-finanzen': BUBBLE_GLOW_PALETTE[4],
+          'kultur-medien': '255,201,168',
+          'wissenschaft-zukunft': BUBBLE_GLOW_PALETTE[3],
+          'popkultur-trends': BUBBLE_GLOW_PALETTE[7],
+        };
+        const FALLBACK_IMG = 'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?w=320&q=60&fit=crop';
+
+        let dragMoveDistance = 0;
+
+        function bindTopicClicks() {
+          document.querySelectorAll('.hub-topic').forEach(node => {
+            node.addEventListener('click', (e) => {
+              // Prevent click action if user was dragging the 3D space
+              if (dragMoveDistance > 8) {
+                e.preventDefault();
+                e.stopPropagation();
+                return;
+              }
+              e.preventDefault();
+              const params = new URLSearchParams({
+                title: node.dataset.label || '',
+                category: node.dataset.category || node.dataset.label || '',
+                id: node.dataset.id || '',
+                desc: node.dataset.desc || '',
+                summary: node.dataset.summary || '',
+                img: node.querySelector('.hub-img')?.src || FALLBACK_IMG,
+                tags: node.dataset.tags || '',
+              });
+              if (node.dataset.tagId) params.set('tagId', node.dataset.tagId);
+              window.location.href = '/nexus/category?' + params.toString();
+            });
+
+            // Interactive 3D Sphere Tilt on Pointer Hover
+            node.addEventListener('mousemove', (e) => {
+              const rect = node.getBoundingClientRect();
+              const x = e.clientX - rect.left - rect.width / 2;
+              const y = e.clientY - rect.top - rect.height / 2;
+              const tiltX = (y / (rect.height / 2)) * -16;
+              const tiltY = (x / (rect.width / 2)) * 16;
+              const bubble = node.querySelector('.hub-bubble');
+              if (bubble) {
+                bubble.style.transform = `perspective(600px) rotateX(${tiltX}deg) rotateY(${tiltY}deg) scale(1.15) translateZ(40px)`;
+              }
+            });
+            node.addEventListener('mouseleave', () => {
+              const bubble = node.querySelector('.hub-bubble');
+              if (bubble) {
+                bubble.style.transform = '';
+              }
+            });
+          });
+        }
+
+        const DEFAULT_TOPICS = [
+          {
+            id: 'politik-welt',
+            label: 'Politik & Welt',
+            category: 'Politik & Welt',
+            img: '/nexus/assets/categories/politics.jpg',
+            glow: BUBBLE_GLOW_PALETTE[0]
+          },
+          {
+            id: 'klima-umwelt',
+            label: 'Klima & Umwelt',
+            category: 'Klima & Umwelt',
+            img: '/nexus/assets/categories/nature.jpg',
+            glow: BUBBLE_GLOW_PALETTE[5]
+          },
+          {
+            id: 'innovation-tech',
+            label: 'Innovation & Tech',
+            category: 'Innovation & Tech',
+            img: '/nexus/assets/categories/tech.jpg',
+            glow: BUBBLE_GLOW_PALETTE[1]
+          },
+          {
+            id: 'gesellschaft',
+            label: 'Gesellschaft',
+            category: 'Gesellschaft',
+            img: '/nexus/assets/categories/society.jpg',
+            glow: BUBBLE_GLOW_PALETTE[2]
+          },
+          {
+            id: 'wirtschaft-finanzen',
+            label: 'Wirtschaft & Geld',
+            category: 'Wirtschaft & Geld',
+            img: '/nexus/assets/categories/finance.jpg',
+            glow: BUBBLE_GLOW_PALETTE[4]
+          },
+          {
+            id: 'kultur-medien',
+            label: 'Kultur & Serien',
+            category: 'Kultur & Serien',
+            img: '/nexus/assets/categories/culture.jpg',
+            glow: '255,201,168'
+          },
+          {
+            id: 'wissenschaft-zukunft',
+            label: 'Science & Future',
+            category: 'Science & Future',
+            img: '/nexus/assets/categories/science.jpg',
+            glow: BUBBLE_GLOW_PALETTE[3]
+          },
+          {
+            id: 'popkultur-trends',
+            label: 'Popkultur & Trends',
+            category: 'Popkultur & Trends',
+            img: '/nexus/assets/categories/trends.jpg',
+            glow: BUBBLE_GLOW_PALETTE[7]
+          }
+        ];
+
+        /* Fixed symbol photo per tag — keep in sync with src/lib/topic-images.ts */
+        const TAG_SYMBOL_PHOTO = {
+          'wohnen-mieten': 'photo-1582139329536-e7284fece509',
+          'geld-finanzen': 'photo-1621504450181-5d356f61d307',
+          'mental-health': 'photo-1506126613408-eca07ce68773',
+          'uni-campus': 'photo-1523050854058-8df90110c9f1',
+          'liebe-beziehung': 'photo-1518199266791-5375a83190b7',
+          'food-trends': 'photo-1546069901-ba9599a7e63c',
+          'reisen-urlaub': 'photo-1565026057447-bc90a3dceb87',
+          'welt-alltag': 'photo-1526778548025-fa2f459cd5c1',
+          mobilitaet: 'photo-1474487548417-781cb71495f3',
+          'sport-fitness': 'photo-1542291026-7eec264c27ff',
+          'konzerte-festivals': 'photo-1470229722913-7c0e2dbbafd3',
+          gaming: 'photo-1542751371-adc38448a05e',
+          'fashion-mode': 'photo-1483985988355-763728e1935b',
+          'creator-social': 'photo-1611162616475-46b635cb6868',
+          'viral-trends': 'photo-1611162618071-b39a2ec055fb',
+          'streaming-serien': 'photo-1522869635100-9f4c5e86aa37',
+          'good-news': 'photo-1492684223066-81342ee5ff30',
+          'skandale-aufreger': 'photo-1504711434969-e33886168f5c',
+          'fyp-viral': 'photo-1611162616305-c69b3fa7fbe0',
+          'klima-engagement': 'photo-1542601906990-b4d3fb778b09',
+          'ki-tools': 'photo-1677442136019-21780ecad995',
+          'politik-junge': 'photo-1541872703-74c5e44368f9',
+          'gesellschaft-debatte': 'photo-1475721027785-f74eccf877e2',
+          'side-hustle': 'photo-1499750310107-5fef28a66643',
+          'karriere-einstieg': 'photo-1486312338219-ce68d2c6f44d',
+          'wellness-selfcare': 'photo-1540555700478-4be289fbecef',
+        };
+        const TOPIC_KW_SYMBOLS = [
+          [/wohn|miete|wg/i, 'photo-1582139329536-e7284fece509'],
+          [/geld|finanz|sparen|gehalt/i, 'photo-1621504450181-5d356f61d307'],
+          [/reise|urlaub|low.?budget|koffer/i, 'photo-1565026057447-bc90a3dceb87'],
+          [/mental|meditation|burnout/i, 'photo-1506126613408-eca07ce68773'],
+          [/uni|campus|studium/i, 'photo-1523050854058-8df90110c9f1'],
+          [/liebe|beziehung|dating/i, 'photo-1518199266791-5375a83190b7'],
+          [/food|essen|rezept/i, 'photo-1546069901-ba9599a7e63c'],
+          [/öpnv|bahn|mobilität|verkehr/i, 'photo-1474487548417-781cb71495f3'],
+          [/sport|fitness|laufen/i, 'photo-1542291026-7eec264c27ff'],
+          [/konzert|festival|musik/i, 'photo-1470229722913-7c0e2dbbafd3'],
+          [/gaming|esport|controller/i, 'photo-1542751371-adc38448a05e'],
+          [/fashion|mode|outfit/i, 'photo-1483985988355-763728e1935b'],
+          [/creator|influencer|tiktok|social/i, 'photo-1611162616475-46b635cb6868'],
+          [/stream|netflix|serie/i, 'photo-1522869635100-9f4c5e86aa37'],
+          [/klima|umwelt|pflanze/i, 'photo-1542601906990-b4d3fb778b09'],
+          [/\bki\b|chatgpt|tech|ai/i, 'photo-1677442136019-21780ecad995'],
+          [/wahl|politik|demokratie/i, 'photo-1541872703-74c5e44368f9'],
+          [/debatte|meinung|mikro/i, 'photo-1475721027785-f74eccf877e2'],
+          [/job|karriere|bewerbung/i, 'photo-1486312338219-ce68d2c6f44d'],
+          [/side.?hustle|startup/i, 'photo-1499750310107-5fef28a66643'],
+          [/wellness|spa|yoga/i, 'photo-1540555700478-4be289fbecef'],
+          [/welt|globe|krieg/i, 'photo-1526778548025-fa2f459cd5c1'],
+        ];
+        function unsplashPhoto(id) {
+          return `https://images.unsplash.com/${id}?w=1000&q=80&fit=crop&auto=format`;
+        }
+        function resolveSymbolPhotoId(id, label, extra) {
+          if (id && TAG_SYMBOL_PHOTO[id]) return TAG_SYMBOL_PHOTO[id];
+          const hay = `${id || ''} ${label || ''} ${extra || ''}`;
+          for (const [re, photo] of TOPIC_KW_SYMBOLS) {
+            if (re.test(hay)) return photo;
+          }
+          return 'photo-1504711434969-e33886168f5c';
+        }
+        /** Fixed symbol per tag — suitcase, wallet, keys, … never random news art */
+        function getBestMatchingImage(topic, usedImages) {
+          const preferred = (topic.imageUrl || topic.img || '').trim();
+          if (
+            preferred &&
+            preferred.startsWith('https://images.unsplash.com/') &&
+            !preferred.includes('placeholder') &&
+            !(usedImages && usedImages.has(preferred))
+          ) {
+            return preferred;
+          }
+          const photoId = resolveSymbolPhotoId(
+            topic.id || topic.tagId || '',
+            topic.label || topic.category || '',
+            topic.reason || topic.desc || ''
+          );
+          const url = unsplashPhoto(photoId);
+          if (usedImages && usedImages.has(url)) {
+            for (const alt of Object.values(TAG_SYMBOL_PHOTO)) {
+              const u = unsplashPhoto(alt);
+              if (!usedImages.has(u)) return u;
+            }
+          }
+          return url;
+        }
+
+        async function loadLiveTopics(forceRefresh = false) {
+          const fg = document.getElementById('hubSpaceFg');
+          try {
+            const url = forceRefresh ? `/api/nexus/bubbles?refresh=1&t=${Date.now()}` : `/api/nexus/bubbles?t=${Date.now()}`;
+            showHubToast(forceRefresh ? 'Scanne frische Themen im Nachrichtenkorpus...' : 'Lade Themen...');
+            const res = await fetch(url);
+            const data = await res.json();
+            let dynamic = [];
+
+            if (res.ok && data.success && Array.isArray(data.dynamic)) {
+              const usedImages = new Set();
+
+              dynamic = data.dynamic.map((b, idx) => {
+                const imgCandidate = getBestMatchingImage(
+                  {
+                    id: b.id,
+                    tagId: b.id,
+                    label: b.label,
+                    category: b.label,
+                    reason: b.reason || b.pitch || b.teaser || '',
+                    imageUrl: b.imageUrl || '',
+                  },
+                  usedImages
+                );
+                usedImages.add(imgCandidate);
+
+                return {
+                  id: b.id,
+                  label: b.label,
+                  category: b.label,
+                  desc: b.pitch || b.reason || b.teaser || '',
+                  summary: b.reason || b.teaser || '',
+                  img: imgCandidate,
+                  tags: b.label,
+                  // Known category → mapped glow; otherwise unique palette slot by index
+                  glow: GLOW_BY_ID[b.id] || BUBBLE_GLOW_PALETTE[idx % BUBBLE_GLOW_PALETTE.length],
+                  tagId: b.id,
+                };
+              });
+            }
+            const topics = dynamic.length ? dynamic.slice(0, 8) : DEFAULT_TOPICS;
+            if (window.initReal3DSpheresOrbit) {
+              window.initReal3DSpheresOrbit(
+                document.getElementById('hubNetwork'),
+                topics,
+                (topic) => {
+                  const params = new URLSearchParams({
+                    title: topic.label || '',
+                    category: topic.category || topic.label || '',
+                    id: topic.id || '',
+                    desc: topic.desc || '',
+                    summary: topic.summary || '',
+                    img: topic.img || FALLBACK_IMG,
+                    tags: topic.tags || '',
+                  });
+                  if (topic.tagId) params.set('tagId', topic.tagId);
+                  window.location.href = '/nexus/category?' + params.toString();
+                }
+              );
+            }
+
+            showHubToast(`${topics.length} frische Themen im 3D Orbit`);
+          } catch (err) {
+            console.error(err);
+            showHubToast('Verwende Standard-Themen im 3D Orbit');
+            if (window.initReal3DSpheresOrbit) {
+              window.initReal3DSpheresOrbit(
+                document.getElementById('hubNetwork'),
+                DEFAULT_TOPICS,
+                (topic) => {
+                  const params = new URLSearchParams({
+                    title: topic.label || '',
+                    category: topic.category || topic.label || '',
+                    id: topic.id || '',
+                  });
+                  window.location.href = '/nexus/category?' + params.toString();
+                }
+              );
+            }
+          }
+        }
+        
+        document.getElementById('btnRefreshOrbit')?.addEventListener('click', () => {
+          loadLiveTopics(true);
+        });
+
+        loadLiveTopics();
+
+        /* 3D Orbit initialized via orbit-spheres-3d.js */
+      })();
+    </script>
+
+  </div>
+</div>
+
+<!-- Modern particle field behind floating bubbles -->
+<script>
+  (function () {
+    const canvas = document.getElementById('particleField');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const hub = document.getElementById('hubNetwork');
+    const COLORS = [
+      [33, 155, 239],
+      [155, 138, 245],
+      [244, 114, 182],
+      [255, 255, 255],
+    ];
+    const COUNT = 90;
+    const LINK_DIST = 110;
+    let w = 0, h = 0, t = 0;
+
+    function resize() {
+      w = canvas.width = innerWidth * Math.min(devicePixelRatio || 1, 2);
+      h = canvas.height = innerHeight * Math.min(devicePixelRatio || 1, 2);
+      canvas.style.width = innerWidth + 'px';
+      canvas.style.height = innerHeight + 'px';
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.scale(Math.min(devicePixelRatio || 1, 2), Math.min(devicePixelRatio || 1, 2));
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const particles = Array.from({ length: COUNT }, () => ({
+      x: Math.random() * innerWidth,
+      y: Math.random() * innerHeight,
+      vx: (Math.random() - 0.5) * 0.35,
+      vy: (Math.random() - 0.5) * 0.35,
+      r: 1.2 + Math.random() * 2.4,
+      a: 0.25 + Math.random() * 0.55,
+      color: COLORS[(Math.random() * COLORS.length) | 0],
+      pulse: Math.random() * Math.PI * 2,
+    }));
+
+    function tick() {
+      t += 0.016;
+      const vw = innerWidth, vh = innerHeight;
+      ctx.clearRect(0, 0, vw, vh);
+
+      // soft radial wash behind hub
+      const rect = hub ? hub.getBoundingClientRect() : null;
+      const cx = rect ? rect.left + rect.width * 0.485 : vw / 2;
+      const cy = rect ? rect.top + rect.height * 0.5 : vh * 0.42;
+      const wash = ctx.createRadialGradient(cx, cy, 40, cx, cy, Math.max(vw, vh) * 0.45);
+      wash.addColorStop(0, 'rgba(33,155,239,0.12)');
+      wash.addColorStop(0.35, 'rgba(155,138,245,0.08)');
+      wash.addColorStop(1, 'rgba(10,12,26,0)');
+      ctx.fillStyle = wash;
+      ctx.fillRect(0, 0, vw, vh);
+
+      for (const p of particles) {
+        p.x += p.vx + Math.sin(t + p.pulse) * 0.08;
+        p.y += p.vy + Math.cos(t * 0.8 + p.pulse) * 0.06;
+        if (p.x < -20) p.x = vw + 20;
+        if (p.x > vw + 20) p.x = -20;
+        if (p.y < -20) p.y = vh + 20;
+        if (p.y > vh + 20) p.y = -20;
+      }
+
+      // constellation links
+      ctx.lineWidth = 1;
+      for (let i = 0; i < particles.length; i++) {
+        for (let j = i + 1; j < particles.length; j++) {
+          const a = particles[i], b = particles[j];
+          const dx = a.x - b.x, dy = a.y - b.y;
+          const d = Math.hypot(dx, dy);
+          if (d < LINK_DIST) {
+            const alpha = (1 - d / LINK_DIST) * 0.18;
+            ctx.strokeStyle = `rgba(33,155,239,${alpha.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.stroke();
+          }
+        }
+      }
+
+      for (const p of particles) {
+        const [r, g, b] = p.color;
+        const alpha = p.a * (0.65 + 0.35 * Math.sin(t * 1.4 + p.pulse));
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${r},${g},${b},${alpha.toFixed(3)})`;
+        ctx.fill();
+        if (p.r > 2) {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r * 3.2, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(${r},${g},${b},${(alpha * 0.12).toFixed(3)})`;
+          ctx.fill();
+        }
+      }
+
+      requestAnimationFrame(tick);
+    }
+    tick();
+  })();
+</script>
+
+<!-- ── NEXUS ASSISTANT ── -->
+<div class="nxa-orb-wrap" id="nxaOrb" onclick="toggleNxa()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleNxa();}" title="Nexus Assistent" role="button" tabindex="0" aria-haspopup="dialog" aria-expanded="false" aria-label="Nexus Assistent öffnen">
+  <canvas class="nxa-canvas" id="nxaCanvas"></canvas>
+  <div class="nxa-eyes">
+    <div class="nxa-eye"></div>
+    <div class="nxa-eye"></div>
+  </div>
+  <div class="nxa-pulse"></div>
+</div>
+
+<div class="nxa-dialog" id="nxaDialog" role="dialog" aria-modal="true" aria-label="Nexus Assistent" aria-hidden="true">
+  <div class="nxa-dialog-header">
+    <span class="nxa-dialog-title">NEXUS ASSISTENT</span>
+    <span class="nxa-ai-badge"><i class="ti ti-sparkles"></i> AI</span>
+    <button class="nxa-close" onclick="toggleNxa()" aria-label="Nexus Assistent schließen"><i class="ti ti-x"></i></button>
+  </div>
+  <div class="nxa-dialog-body">
+    <div class="nxa-mini-orb">
+      <div class="nxa-mini-eye"></div>
+      <div class="nxa-mini-eye"></div>
+    </div>
+    <p class="nxa-greeting">Hallo! <span>👋</span></p>
+    <p class="nxa-text">Ich habe die neuesten Entwicklungen zum Thema <strong>Wohnen und Stadt</strong> für dich analysiert.</p>
+    <p class="nxa-text">Heute erwartet dich eine vielschichtige Story mit Daten, Stimmen und Debatten.</p>
+  </div>
+  <div class="nxa-input-row">
+    <input class="nxa-input" type="text" placeholder="Frag mich etwas…" />
+    <button class="nxa-send"><i class="ti ti-arrow-up"></i></button>
+  </div>
+</div>
+
+<style>
+  /* ── ORB BUTTON ── */
+  .nxa-orb-wrap {
+    position: fixed; bottom: 28px; right: 28px; z-index: 1000;
+    width: 68px; height: 68px;
+    cursor: pointer;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    animation: nxaBounce 2.6s cubic-bezier(0.36, 0.07, 0.19, 0.97) infinite;
+  }
+  @keyframes nxaBounce {
+    0%   { transform: translateY(0px);  }
+    20%  { transform: translateY(-9px); }
+    35%  { transform: translateY(-4px); }
+    48%  { transform: translateY(-8px); }
+    60%  { transform: translateY(-2px); }
+    70%  { transform: translateY(-6px); }
+    80%  { transform: translateY(0px);  }
+    100% { transform: translateY(0px);  }
+  }
+  .nxa-canvas {
+    position: absolute; inset: 0; border-radius: 50%;
+    width: 100%; height: 100%;
+  }
+  .nxa-eyes {
+    position: relative; z-index: 2;
+    display: flex; gap: 12px; align-items: center;
+    margin-top: -10px;
+  }
+  .nxa-eye {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #b0e8ff, #00C8FF 60%, #0090cc);
+    box-shadow: 0 0 8px 3px rgba(0,200,255,0.7);
+    transform-origin: center center;
+    transition: transform 0.06s ease;
+  }
+  .nxa-pulse {
+    position: absolute; inset: -4px; border-radius: 50%; z-index: 0;
+    border: 1.5px solid rgba(123,92,229,0.35);
+    animation: nxaPulse 2.4s ease-in-out infinite;
+  }
+  @keyframes nxaPulse {
+    0%,100% { transform: scale(1);   opacity: 0.5; }
+    50%      { transform: scale(1.15); opacity: 0.15; }
+  }
+
+  /* ── DIALOG ── */
+  .nxa-dialog {
+    position: fixed; bottom: 108px; right: 28px; z-index: 999;
+    width: 300px;
+    background: var(--nx-glass-bg-strong, rgba(255,255,255,0.14));
+    border: 1px solid var(--nx-glass-border, rgba(255,255,255,0.22));
+    border-radius: 24px;
+    -webkit-backdrop-filter: blur(22px) saturate(1.5);
+    backdrop-filter: blur(22px) saturate(1.5);
+    box-shadow: 0 18px 48px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.14);
+    overflow: hidden;
+    opacity: 0; pointer-events: none;
+    transform: translateY(12px) scale(0.97);
+    transform-origin: bottom right;
+    transition: opacity 0.22s ease, transform 0.22s ease;
+  }
+  .nxa-dialog.open {
+    opacity: 1; pointer-events: all;
+    transform: translateY(0) scale(1);
+  }
+
+  .nxa-dialog-header {
+    display: flex; align-items: center; gap: 8px;
+    padding: 14px 16px 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.12);
+  }
+  .nxa-dialog-title {
+    font-size: 10px; font-weight: 700; letter-spacing: 2px;
+    color: rgba(255,255,255,0.75); text-transform: uppercase;
+    flex: 1;
+  }
+  .nxa-ai-badge {
+    font-size: 9px; font-weight: 600; letter-spacing: 1px;
+    color: #6bc4f5;
+    border: 1px solid rgba(33,155,239,0.45);
+    border-radius: 20px; padding: 2px 8px;
+    display: flex; align-items: center; gap: 4px;
+  }
+  .nxa-close {
+    background: none; border: none; cursor: pointer;
+    color: rgba(255,255,255,0.35); font-size: 15px;
+    display: flex; align-items: center; padding: 2px;
+    transition: color 0.15s;
+  }
+  .nxa-close:hover { color: rgba(255,255,255,0.75); }
+
+  .nxa-dialog-body {
+    padding: 20px 18px 16px;
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+  }
+
+  /* mini orb inside dialog */
+  .nxa-mini-orb {
+    width: 72px; height: 72px; border-radius: 50%;
+    background:
+      radial-gradient(circle at 38% 32%, rgba(120,80,220,0.55) 0%, transparent 55%),
+      radial-gradient(circle at 62% 68%, rgba(0,150,255,0.35) 0%, transparent 60%),
+      radial-gradient(circle at 50% 50%, #12103a 40%, #0a0830 100%);
+    box-shadow:
+      0 0 28px 8px rgba(80,50,200,0.45),
+      0 0 14px 3px rgba(0,180,255,0.25),
+      inset 0 0 20px rgba(120,80,220,0.2);
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    position: relative;
+    animation: nxaBounce 2.6s cubic-bezier(0.36, 0.07, 0.19, 0.97) infinite;
+  }
+  .nxa-mini-eye {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #cef0ff, #00C8FF 60%, #0080bb);
+    box-shadow: 0 0 7px 3px rgba(0,200,255,0.65);
+    margin-top: -8px;
+    transform-origin: center center;
+    transition: transform 0.06s ease;
+  }
+
+  .nxa-greeting {
+    font-size: 14px; font-weight: 600; color: white;
+    align-self: flex-start;
+  }
+  .nxa-text {
+    font-size: 13px; line-height: 1.55; color: rgba(255,255,255,0.72);
+    align-self: flex-start;
+  }
+  .nxa-text strong { color: rgba(255,255,255,0.9); font-weight: 600; }
+
+  .nxa-input-row {
+    display: flex; gap: 8px; padding: 12px 16px 14px;
+    border-top: 1px solid rgba(255,255,255,0.1);
+  }
+  .nxa-input {
+    flex: 1; background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.2); border-radius: 999px;
+    padding: 9px 14px; font-size: 12.5px; color: white; outline: none;
+    transition: border-color 0.2s;
+  }
+  .nxa-input::placeholder { color: rgba(255,255,255,0.35); }
+  .nxa-input:focus { border-color: rgba(33,155,239,0.65); }
+  .nxa-send {
+    width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.35); cursor: pointer;
+    background: linear-gradient(135deg, #6bc4f5, #219bef);
+    color: white; font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+    transition: opacity 0.15s;
+    flex-shrink: 0;
+    box-shadow: 0 8px 20px rgba(33,155,239,0.4);
+  }
+  .nxa-send:hover { opacity: 0.85; }
+</style>
+
+<script>
+  /* ── Orb canvas renderer ── */
+  (function() {
+    const c  = document.getElementById('nxaCanvas');
+    const cx = c.getContext('2d');
+    c.width  = 68; c.height = 68;
+    const cx2 = 34, cy2 = 34, r = 30;
+    let tf = 0;
+
+    function drawOrb() {
+      cx.clearRect(0, 0, 68, 68);
+
+      /* base sphere */
+      const base = cx.createRadialGradient(28, 22, 2, cx2, cy2, r);
+      base.addColorStop(0,   'rgba(110,70,200,0.7)');
+      base.addColorStop(0.4, 'rgba(60,30,130,0.85)');
+      base.addColorStop(1,   'rgba(8,6,40,0.95)');
+      cx.beginPath(); cx.arc(cx2, cy2, r, 0, Math.PI*2);
+      cx.fillStyle = base; cx.fill();
+
+      /* bottom blue glow */
+      const glow = cx.createRadialGradient(38, 46, 2, 38, 46, 22);
+      glow.addColorStop(0,   `rgba(0,180,255,${0.3 + 0.1*Math.sin(tf)})`);
+      glow.addColorStop(1,   'rgba(0,100,200,0)');
+      cx.beginPath(); cx.arc(cx2, cy2, r, 0, Math.PI*2);
+      cx.fillStyle = glow; cx.fill();
+
+      /* purple highlight top-left */
+      const hl = cx.createRadialGradient(24, 20, 1, 24, 20, 14);
+      hl.addColorStop(0, `rgba(160,100,255,${0.45 + 0.1*Math.sin(tf*0.7)})`);
+      hl.addColorStop(1, 'rgba(100,50,200,0)');
+      cx.beginPath(); cx.arc(cx2, cy2, r, 0, Math.PI*2);
+      cx.fillStyle = hl; cx.fill();
+
+      /* outer glow ring */
+      cx.save();
+      cx.shadowColor = 'rgba(100,60,220,0.7)';
+      cx.shadowBlur  = 16 + 6 * Math.sin(tf * 0.8);
+      cx.beginPath(); cx.arc(cx2, cy2, r, 0, Math.PI*2);
+      cx.strokeStyle = 'rgba(100,60,220,0.15)'; cx.lineWidth = 2; cx.stroke();
+      cx.restore();
+
+      tf += 0.02;
+      requestAnimationFrame(drawOrb);
+    }
+    drawOrb();
+  })();
+
+  /* ── Toggle dialog ── */
+  function toggleNxa() {
+    const dialog = document.getElementById('nxaDialog');
+    const isOpen = dialog.classList.toggle('open');
+    dialog.setAttribute('aria-hidden', String(!isOpen));
+    document.getElementById('nxaOrb').setAttribute('aria-expanded', String(isOpen));
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.getElementById('nxaDialog').classList.contains('open')) {
+      toggleNxa();
+    }
+  });
+
+  /* ── Natural blinking ── */
+  (function() {
+    const orbEyes  = document.querySelectorAll('.nxa-eye');
+    const miniEyes = document.querySelectorAll('.nxa-mini-eye');
+
+    function blink(eyes) {
+      eyes.forEach(e => e.style.transform = 'scaleY(0.08)');
+      setTimeout(() => {
+        eyes.forEach(e => e.style.transform = 'scaleY(1)');
+      }, 100);
+    }
+
+    function scheduleNextBlink() {
+      /* blink once, then sometimes blink again quickly (double-blink) */
+      const delay = 2200 + Math.random() * 4500;
+      setTimeout(() => {
+        blink(orbEyes);
+        blink(miniEyes);
+        if (Math.random() < 0.3) {
+          setTimeout(() => { blink(orbEyes); blink(miniEyes); }, 260);
+        }
+        scheduleNextBlink();
+      }, delay);
+    }
+    scheduleNextBlink();
+  })();
+</script>
+
+
+</body>
+</html>

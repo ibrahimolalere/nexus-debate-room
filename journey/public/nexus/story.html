@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0c1a" />
+  <title>Story — Nexus</title>
+  <script src="/nexus/js/theme-boot.js"></script>
+  <script src="/nexus/js/atmosphere.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet" />
+  <link rel="stylesheet" href="/nexus/css/theme.css" />
+  <link rel="stylesheet" href="/nexus/css/nexus-ui.css" />
+</head>
+<body class="nx-md story-page">
+
+<div id="nx-header"></div>
+<script src="/nexus/js/header.js"></script>
+
+<main class="explore-page">
+  <div class="bubble-stage" id="bubbleStage"></div>
+</main>
+
+<aside class="story-rail is-hidden" id="storyRail" aria-label="Story-Segmente"></aside>
+
+<nav class="segment-bar" id="segmentBar"></nav>
+
+<aside class="ai-fab" id="aiFab">
+  <div class="ai-orbit" id="aiOrbit" aria-hidden="true">
+    <button class="ai-orbit-btn" data-mode="summary" aria-label="Zusammenfassen & Vorlesen" data-tip="Zusammenfassen">
+      <i class="material-symbols-rounded" translate="no">play_arrow</i>
+    </button>
+    <button class="ai-orbit-btn" data-mode="child" aria-label="Kindgerecht erklären" data-tip="Kindgerecht">
+      <i class="material-symbols-rounded" translate="no">child_care</i>
+    </button>
+    <button class="ai-orbit-btn" data-mode="5ws" aria-label="5 Ws beantworten" data-tip="5 Ws">
+      <i class="material-symbols-rounded" translate="no">quiz</i>
+    </button>
+    <button class="ai-orbit-btn" data-mode="infobox" aria-label="Infobox" data-tip="Infobox">
+      <i class="material-symbols-rounded" translate="no">info</i>
+    </button>
+  </div>
+
+  <form class="ai-pill" id="aiPill" autocomplete="off">
+    <input
+      type="text"
+      class="ai-pill-input"
+      id="aiPillInput"
+      placeholder="Frag etwas zur Story …"
+      maxlength="500"
+      aria-label="Frage an die KI"
+    />
+    <button type="submit" class="ai-pill-send" id="aiPillSend" aria-label="Senden">
+      <i class="material-symbols-rounded" translate="no">send</i>
+    </button>
+  </form>
+
+  <button class="ai-orb" id="aiOrb" aria-label="KI-Assistent öffnen" aria-expanded="false">
+    <span class="ai-orb-face">
+      <span class="ai-orb-eye"></span>
+      <span class="ai-orb-eye"></span>
+    </span>
+  </button>
+</aside>
+
+<div class="ai-panel" id="aiPanel">
+  <div class="ai-panel-head">
+    <span class="ai-panel-title" id="aiPanelTitle">Ergebnis</span>
+    <button class="ai-panel-close" id="aiPanelClose" aria-label="Schließen"><i class="material-symbols-rounded" translate="no">close</i></button>
+  </div>
+  <div class="ai-panel-body" id="aiPanelBody"></div>
+  <div class="ai-panel-actions" id="aiPanelActions"></div>
+</div>
+
+<script type="module">
+  import { fetchStory, fetchAssist, fetchTTS, fetchChat, showError, escapeHtml } from '/nexus/js/nexus-api.js';
+  import { renderDatenBody, initDatenAnimations } from '/nexus/js/data-viz.js';
+
+  const params = new URLSearchParams(window.location.search);
+  const categoryId = params.get('id') || '';
+  const category = params.get('category') || '';
+  const title = params.get('title') || 'Story';
+  const desc = params.get('desc') || '';
+  const tags = (params.get('tags') || '').split(',').filter(Boolean);
+  const paramColor = params.get('color') || '';
+  const tagId = params.get('tagId') || '';
+  const SEGMENT_COUNT = 4;
+
+  document.title = `${title} — Nexus`;
+
+  /* 4 Story-Ebenen — Debatte lebt optional in service */
+  const SEGMENTS = [
+    { key: 'news',    label: 'News',    short: 'News',    color: '#219bef', icon: 'newspaper' },
+    { key: 'daten',   label: 'Daten',   short: 'Daten',   color: '#6bc4f5', icon: 'bar_chart' },
+    { key: 'kontext', label: 'Kontext', short: 'Kontext', color: '#9b8af5', icon: 'history_edu' },
+    { key: 'service', label: 'Service', short: 'Service', color: '#00d4ff', icon: 'lightbulb' },
+  ];
+
+  const bubbleStage = document.getElementById('bubbleStage');
+  bubbleStage.innerHTML = `
+    <div class="loading-state" style="min-height:100vh; min-height:100dvh; height:100vh; height:100dvh;">
+      <div class="loading-spinner"></div>
+      <p class="loading-title">Deine Story entsteht</p>
+      <p class="loading-body">Wir verbinden mehrere Quellen zu einer zusammenhängenden Erzählung.</p>
+    </div>`;
+
+  let themes = [];
+  let sources = [];
+  let heroImage = '';
+  let activeIdx = 0;
+  let pendingKey = null;
+  let suppressObserver = false;
+  let activeAIMode = null;
+  const headerEl = document.querySelector('.nx-top-app-bar') || document.querySelector('.nx-header');
+
+  async function loadStory(refresh = false) {
+    try {
+      // Alles auf einmal — keine gestaffelte Teil-Story (Qualität vor First-Paint-Tricks)
+      const data = await fetchStory(category, title, desc, tags, refresh, tagId, 'full');
+      sources = data.sources || [];
+      heroImage = data.heroImage || '';
+      const s = data.segments || {};
+      if (s.meinung && s.service) {
+        const m = s.meinung;
+        if (!s.service.debatePoints?.length && m.debatePoints?.length) {
+          s.service.debatePoints = m.debatePoints;
+        }
+        if (!s.service.proContra && m.proContra) s.service.proContra = m.proContra;
+        if (!s.service.debateIntro && (m.placeholderText || m.headline)) {
+          s.service.debateIntro = m.placeholderText || m.headline;
+        }
+      }
+
+      themes = SEGMENTS.map((m) => {
+        const segKey = m.key === 'kontext' ? (s.kontext || s.hintergrund || {}) : (s[m.key] || {});
+        const seg = segKey;
+        const color = seg.color || m.color;
+        const headlineFallback = `${m.label}: ${title}`.substring(0, 120);
+        const isKontext = m.key === 'kontext';
+        return {
+          key: m.key, label: m.label, short: m.short, color, icon: m.icon,
+          img: isKontext ? '' : (seg.img || ''),
+          headline: (seg.headline || '').trim() || headlineFallback,
+          type: m.key,
+          paras: seg.paras || [],
+          chapters: (seg.chapters || []).map((c) => ({
+            ...c,
+            img: isKontext ? '' : (c.img || ''),
+          })),
+          closingQuote: seg.closingQuote || '',
+          tips: seg.tips || [],
+          debatePoints: seg.debatePoints || [],
+          proContra: seg.proContra,
+          debateIntro: seg.debateIntro || '',
+          placeholderText: seg.placeholderText || '',
+          visuals: seg.visuals || [],
+          highlights: seg.highlights || seg.stats || [],
+          intro: seg.intro || '',
+          author: seg.author || 'Nexus Redaktion',
+          date: seg.date || '',
+          readTime: seg.readTime || '5 Min.',
+        };
+      });
+      buildSections();
+      buildSegmentBar();
+      if (pendingKey) {
+        const idx = themes.findIndex((t) => t.key === pendingKey);
+        if (idx >= 0) selectSegment(idx);
+        pendingKey = null;
+      } else {
+        selectSegment(0, { initial: true });
+      }
+    } catch (err) {
+      bubbleStage.innerHTML = `
+        <div class="error-state" style="min-height:100vh; min-height:100dvh; height:100vh; height:100dvh;">
+          <div class="error-icon"><i class="material-symbols-rounded" translate="no">warning</i></div>
+          <p class="error-title">Das hat leider nicht geklappt</p>
+          <p class="error-body">${escapeHtml(err.message || 'Die Story konnte gerade nicht geladen werden.')}</p>
+          <button type="button" class="btn btn-tonal" data-retry>Nochmal versuchen</button>
+        </div>`;
+      bubbleStage.querySelector('[data-retry]')?.addEventListener('click', () => {
+        bubbleStage.innerHTML = '';
+        loadStory(true);
+      });
+      themes = [SEGMENTS[0]];
+      buildSections();
+    }
+  }
+  loadStory();
+
+  function probeAndSetBg(el, url, fallbackUrl) {
+    if (!el) return;
+    if (!url) {
+      if (fallbackUrl) {
+        probeAndSetBg(el, fallbackUrl, '');
+      }
+      return;
+    }
+    const probe = new Image();
+    probe.onload = () => {
+      el.style.backgroundImage = `url('${url}')`;
+      el.classList.add('img-loaded');
+    };
+    probe.onerror = () => {
+      if (fallbackUrl) {
+        probeAndSetBg(el, fallbackUrl, '');
+      } else {
+        el.style.backgroundImage = '';
+        el.classList.remove('img-loaded');
+      }
+    };
+    probe.src = url;
+  }
+
+  function probeImagesInSection(section, theme) {
+    // Kontext: bewusst bildfrei
+    if (theme.key === 'kontext') return;
+    const orbImg = section.querySelector('.story-orb-img');
+    if (orbImg) {
+      orbImg.style.backgroundImage = '';
+      probeAndSetBg(orbImg, theme.img || heroImage || '', '');
+    }
+  }
+
+  function buildSections() {
+    bubbleStage.innerHTML = '';
+    themes.forEach((theme, idx) => {
+      const section = document.createElement('section');
+      section.className = 'story-section' + (theme.key === 'kontext' ? ' is-text-only' : '');
+      section.dataset.segment = theme.key;
+      section.style.setProperty('--bubble-accent', theme.color);
+      const orbImgStyle =
+        theme.key === 'kontext'
+          ? ''
+          : ` style="background-image:url('${escapeHtml(theme.img || heroImage || '')}')"`;
+      section.innerHTML = `
+        <div class="story-bubble">
+          <div class="story-orb${theme.key === 'kontext' ? ' is-text-only' : ''}" style="--bubble-accent:${theme.color}">
+            <div class="story-orb-img"${orbImgStyle}></div>
+            <div class="story-orb-inner">
+              <span class="story-orb-step">${String(idx + 1).padStart(2, '0')} · ${escapeHtml(theme.label)}</span>
+              <h2 class="story-orb-title">${escapeHtml(theme.headline || theme.label)}</h2>
+              <span class="story-orb-hint">Scrollen für mehr <i class="material-symbols-rounded" translate="no">arrow_downward</i></span>
+            </div>
+          </div>
+        </div>
+        <div class="story-article">
+          <div class="story-article-inner">
+            <header class="story-article-head">
+              <span class="story-article-eyebrow">${escapeHtml(theme.label)}</span>
+            </header>
+            <div class="story-article-body" data-body="${theme.key}"></div>
+          </div>
+        </div>
+      `;
+      bubbleStage.appendChild(section);
+      probeImagesInSection(section, theme);
+    });
+    themes.forEach(populateBody);
+    setupObserver();
+    railMaxProgress.fill(0);
+    showStoryRail();
+    requestAnimationFrame(updateRailProgress);
+  }
+
+  function populateBody(theme) {
+    const bodyEl = bubbleStage.querySelector(`[data-body="${theme.key}"]`);
+    if (!bodyEl) return;
+    bodyEl.innerHTML = renderBody(theme);
+    initScrollReveal(bodyEl);
+    initDatenAnimations(bodyEl);
+    if (sources.length && theme.key === 'news') {
+      const sourcesEl = document.createElement('div');
+      sourcesEl.className = 'sources-block';
+      const uniqueSources = [...new Set(sources.map((s) => s.sourceName))];
+      sourcesEl.innerHTML = `
+        <div class="sources-title">Verwendete Quellen (${sources.length} Artikel · ${uniqueSources.length} Medien)</div>
+        <div class="sources-list">${sources.map((s) => `
+          <a href="${escapeHtml(s.url)}" target="_blank" rel="noopener">${escapeHtml(s.title)}<span> · ${escapeHtml(s.sourceName || '')}</span></a>
+        `).join('')}</div>`;
+      bodyEl.appendChild(sourcesEl);
+    }
+  }
+
+  function renderBody(theme) {
+    if (theme.key === 'daten') return renderDatenBody(theme);
+    if (theme.key === 'kontext') {
+      // Rein textuelle Einordnung — keine Chapter-Bilder
+      const chapters = (theme.chapters || []).map((c) => `
+        <div class="chapter chapter-text-only">
+          <span class="chapter-era">${escapeHtml(c.era || '')}</span>
+          <div class="chapter-title">${escapeHtml(c.title || '')}</div>
+          <p>${escapeHtml(c.text || '')}</p>
+        </div>`).join('');
+      return `
+        ${chapters}
+        ${theme.closingQuote ? `<p class="hg-closing">${escapeHtml(theme.closingQuote)}</p>` : ''}
+      `;
+    }
+    if (theme.key === 'service') {
+      const paras = (theme.paras || []).map((p, i) => `<p class="${i === 0 ? 'lead' : ''}">${escapeHtml(p)}</p>`).join('');
+      const tips = (theme.tips || []).map((t) => `<li>${escapeHtml(t)}</li>`).join('');
+      const hasDebate =
+        (theme.debatePoints && theme.debatePoints.length > 0) ||
+        (theme.proContra && (theme.proContra.pro || theme.proContra.contra));
+      const points = (theme.debatePoints || []).map((p) => `<li>${escapeHtml(p)}</li>`).join('');
+      const pc = theme.proContra && (theme.proContra.pro || theme.proContra.contra) ? `
+        <div class="debate-grid">
+          <div class="debate-card pro"><h3>Pro</h3><p>${escapeHtml(theme.proContra.pro || '')}</p></div>
+          <div class="debate-card contra"><h3>Contra</h3><p>${escapeHtml(theme.proContra.contra || '')}</p></div>
+        </div>` : '';
+      const debateBlock = hasDebate ? `
+        <section class="service-debate">
+          <h3 class="service-debate-title">
+            <i class="material-symbols-rounded" translate="no">forum</i>
+            Debatte
+          </h3>
+          ${theme.debateIntro ? `<p class="service-debate-intro">${escapeHtml(theme.debateIntro)}</p>` : ''}
+          ${points ? `<ul class="service-debate-points">${points}</ul>` : ''}
+          ${pc}
+        </section>` : '';
+      return `
+        ${paras}
+        ${tips ? `<div class="tips-box"><div class="tips-title">Auf einen Blick</div><ul>${tips}</ul></div>` : ''}
+        ${debateBlock}
+        <p class="story-meta-line">${escapeHtml(theme.author || 'Nexus Redaktion')} · ${escapeHtml(theme.date || '')} · ${escapeHtml(theme.readTime || '5 Min.')}</p>
+      `;
+    }
+    const paras = (theme.paras || []).map((p, i) => `<p class="${i === 0 ? 'lead' : ''}">${escapeHtml(p)}</p>`).join('');
+    return paras;
+  }
+
+  function initScrollReveal(root) {
+    if (!root) return;
+    const targets = root.querySelectorAll('.chapter, .hg-closing');
+    if (!targets.length) return;
+    // Always readable first; enhance when scrolled into view
+    targets.forEach((el) => el.classList.add('in-view'));
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) return;
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        if (e.isIntersecting) {
+          e.target.classList.add('in-view');
+          io.unobserve(e.target);
+        }
+      });
+    }, { threshold: 0.12 });
+    targets.forEach((el) => io.observe(el));
+  }
+
+  function setupObserver() {
+    const sections = bubbleStage.querySelectorAll('.story-section');
+    const observer = new IntersectionObserver((entries) => {
+      if (suppressObserver) return;
+      let best = null;
+      entries.forEach((e) => {
+        if (e.isIntersecting) {
+          if (!best || e.intersectionRatio > best.intersectionRatio) best = e;
+        }
+      });
+      if (best) {
+        const idx = themes.findIndex((t) => t.key === best.target.dataset.segment);
+        if (idx >= 0 && idx !== activeIdx) applyActive(idx);
+      }
+    }, { threshold: [0.3, 0.6, 0.9] });
+    sections.forEach((s) => observer.observe(s));
+  }
+
+  function applyActive(idx) {
+    activeIdx = idx;
+    if (headerEl?.setProgress) headerEl.setProgress.markExplored(themes[idx].key);
+    document.querySelectorAll('.seg-tab').forEach((tab, i) => {
+      tab.classList.toggle('active', i === idx);
+      tab.classList.toggle('explored', i <= idx);
+    });
+    railItems.forEach((item, i) => item.classList.toggle('active', i === idx));
+    if (activeAIMode && aiPanel?.classList.contains('visible')) {
+      runAssistForActiveSegment();
+    }
+  }
+
+  function selectSegment(idx, opts = {}) {
+    if (idx < 0 || idx >= themes.length) return;
+    const section = bubbleStage.querySelector(`.story-section[data-segment="${themes[idx].key}"]`);
+    if (!section) return;
+    suppressObserver = true;
+    applyActive(idx);
+    if (opts.initial) { suppressObserver = false; return; }
+    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTimeout(() => {
+      suppressObserver = false;
+      updateRailProgress();
+    }, 800);
+  }
+
+  function buildSegmentBar() {
+    const bar = document.getElementById('segmentBar');
+    if (!bar) return;
+    bar.innerHTML = SEGMENTS.map((s) => `
+      <button class="seg-tab" type="button" data-key="${s.key}" style="--seg-color:${s.color}" aria-label="${s.label}">
+        <i class="material-symbols-rounded" translate="no">${s.icon}</i><span>${s.short}</span>
+      </button>
+    `).join('');
+    bar.querySelectorAll('.seg-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const idx = themes.findIndex((t) => t.key === tab.dataset.key);
+        if (idx >= 0) selectSegment(idx);
+      });
+    });
+  }
+
+  // ── STORY RAIL (right sidebar with progress orbs) ──
+  const storyRail = document.getElementById('storyRail');
+  const railMaxProgress = new Array(SEGMENTS.length).fill(0);
+  let railItems = [];
+
+  function buildStoryRail() {
+    if (!storyRail) return;
+    storyRail.innerHTML = SEGMENTS.map((s, i) => `
+      <button class="story-rail-item" type="button" data-key="${s.key}" data-idx="${i}"
+              style="--rail-color:${s.color}" aria-label="${s.label} · ${i + 1}/${SEGMENTS.length}">
+        <span class="story-rail-orb">
+          <span class="story-rail-fill" style="--pct: 0%"></span>
+          <span class="story-rail-icon"><i class="material-symbols-rounded" translate="no">${s.icon}</i></span>
+        </span>
+        <span class="story-rail-label">${String(i + 1).padStart(2, '0')} · ${s.label}</span>
+      </button>
+      ${i < SEGMENTS.length - 1 ? '<span class="story-rail-divider" aria-hidden="true"></span>' : ''}
+    `).join('');
+    railItems = Array.from(storyRail.querySelectorAll('.story-rail-item'));
+    railItems.forEach((item) => {
+      item.addEventListener('click', () => {
+        const idx = parseInt(item.dataset.idx, 10);
+        if (!isNaN(idx)) selectSegment(idx);
+      });
+    });
+  }
+
+  function showStoryRail() {
+    if (!storyRail) return;
+    requestAnimationFrame(() => storyRail.classList.remove('is-hidden'));
+  }
+
+  function updateRailProgress() {
+    if (!bubbleStage) return;
+    const articles = bubbleStage.querySelectorAll('.story-article');
+    if (!articles.length || !railItems.length) return;
+    const vh = window.innerHeight;
+    const anchor = vh * 0.35;
+
+    articles.forEach((article, i) => {
+      const rect = article.getBoundingClientRect();
+      let progress = 0;
+      if (rect.bottom <= 0) {
+        progress = 1;
+      } else if (rect.top >= vh) {
+        progress = 0;
+      } else {
+        progress = (anchor - rect.top) / rect.height;
+        progress = Math.max(0, Math.min(1, progress));
+      }
+      if (progress > railMaxProgress[i]) railMaxProgress[i] = progress;
+      const locked = railMaxProgress[i];
+
+      const item = railItems[i];
+      const fill = item?.querySelector('.story-rail-fill');
+      if (fill) {
+        fill.style.setProperty('--pct', `${(locked * 100).toFixed(1)}%`);
+      }
+      if (item) {
+        item.classList.toggle('explored', locked > 0.05);
+        item.classList.toggle('active', i === activeIdx);
+      }
+    });
+  }
+
+  let railScrollPending = false;
+  function scheduleRailUpdate() {
+    if (railScrollPending) return;
+    railScrollPending = true;
+    requestAnimationFrame(() => {
+      updateRailProgress();
+      railScrollPending = false;
+    });
+  }
+  window.addEventListener('scroll', scheduleRailUpdate, { passive: true });
+  window.addEventListener('resize', scheduleRailUpdate, { passive: true });
+
+  buildStoryRail();
+
+  // ── AI ASSIST ──
+  const aiFab = document.getElementById('aiFab');
+  const aiOrb = document.getElementById('aiOrb');
+  const aiOrbit = document.getElementById('aiOrbit');
+  const aiPill = document.getElementById('aiPill');
+  const aiPillInput = document.getElementById('aiPillInput');
+  const aiPillSend = document.getElementById('aiPillSend');
+  const aiPanel = document.getElementById('aiPanel');
+  const aiPanelTitle = document.getElementById('aiPanelTitle');
+  const aiPanelBody = document.getElementById('aiPanelBody');
+  const aiPanelActions = document.getElementById('aiPanelActions');
+  const aiPanelClose = document.getElementById('aiPanelClose');
+
+  const MODE_LABELS = {
+    summary: 'Zusammenfassung',
+    child: 'Kindgerecht erklärt',
+    '5ws': 'Die 5 Ws',
+    infobox: 'Infobox',
+  };
+  let currentAudio = null;
+  let currentAudioUrl = null;
+  let currentUtterance = null;
+  let isFetchingTTS = false;
+  let playBtnEl = null;
+  let stopBtnEl = null;
+  let chatHistory = [];
+  let autoPlayTTS = true;
+  let autoPlayBtnEl = null;
+  let _nxAudioCtx = null;
+  let _nxAudioPrimed = false;
+
+  function ensureAudioContext() {
+    try {
+      if (!_nxAudioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        _nxAudioCtx = new Ctx();
+      }
+      if (_nxAudioCtx.state === 'suspended') {
+        _nxAudioCtx.resume();
+      }
+    } catch {}
+  }
+
+  function primeAudioPlayback() {
+    if (_nxAudioPrimed) return;
+    ensureAudioContext();
+    try {
+      const audio = new Audio();
+      audio.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+      audio.volume = 0.001;
+      const p = audio.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          audio.pause();
+          _nxAudioPrimed = true;
+        }).catch(() => {});
+      } else {
+        _nxAudioPrimed = true;
+      }
+    } catch {}
+  }
+
+  function buildAutoPlayButton() {
+    const btn = mkAction(autoPlayTTS ? 'volume_up' : 'volume_off', autoPlayTTS ? 'Auto-Play an' : 'Auto-Play aus', 'ai-action-autoplay');
+    btn.classList.toggle('ai-action-active', autoPlayTTS);
+    btn.addEventListener('click', () => {
+      autoPlayTTS = !autoPlayTTS;
+      btn.innerHTML = `<i class="material-symbols-rounded" translate="no">${autoPlayTTS ? 'volume_up' : 'volume_off'}</i> ${autoPlayTTS ? 'Auto-Play an' : 'Auto-Play aus'}`;
+      btn.classList.toggle('ai-action-active', autoPlayTTS);
+    });
+    return btn;
+  }
+
+  function setPlayButtonsState(state) {
+    if (!playBtnEl || !stopBtnEl) return;
+    if (state === 'loading') {
+      playBtnEl.disabled = true;
+      stopBtnEl.disabled = true;
+    } else if (state === 'playing') {
+      playBtnEl.style.display = 'none';
+      stopBtnEl.style.display = '';
+      playBtnEl.disabled = false;
+      stopBtnEl.disabled = false;
+    } else {
+      playBtnEl.style.display = '';
+      stopBtnEl.style.display = 'none';
+      playBtnEl.disabled = false;
+      stopBtnEl.disabled = false;
+    }
+  }
+
+  function openOrbit() {
+    aiFab.classList.add('open');
+    aiOrb.setAttribute('aria-expanded', 'true');
+    setTimeout(() => aiPillInput?.focus({ preventScroll: true }), 280);
+  }
+  function closeOrbit() {
+    aiFab.classList.remove('open');
+    aiOrb.setAttribute('aria-expanded', 'false');
+  }
+
+  aiOrb.addEventListener('click', (e) => {
+    e.stopPropagation();
+    primeAudioPlayback();
+    if (aiFab.classList.contains('open')) {
+      closeOrbit();
+    } else {
+      openOrbit();
+    }
+  });
+
+  document.addEventListener('click', (e) => {
+    if (aiFab.classList.contains('open') && !aiFab.contains(e.target) && !aiPanel.contains(e.target)) {
+      closeOrbit();
+    }
+  });
+
+  document.addEventListener('nexus:ki', () => {
+    if (aiFab.classList.contains('open')) closeOrbit();
+    else openOrbit();
+  });
+
+  function extractSegmentText(theme) {
+    if (!theme) return '';
+    if (theme.key === 'news') return (theme.paras || []).join('\n\n');
+    if (theme.key === 'service') {
+      const base = (theme.paras || []).join('\n\n');
+      const tips = (theme.tips || []).length ? `\nTipps:\n- ${(theme.tips || []).join('\n- ')}` : '';
+      const pts = (theme.debatePoints || []).length ? `\nDebatte:\n${(theme.debatePoints || []).join('\n')}` : '';
+      const pc = theme.proContra ? `\nPro: ${theme.proContra.pro || ''}\nContra: ${theme.proContra.contra || ''}` : '';
+      return `${base}${tips}${pts}${pc}`;
+    }
+    if (theme.key === 'kontext') return (theme.chapters || []).map((c) => `${c.era || ''}: ${c.title || ''}\n${c.text || ''}`).join('\n\n');
+    if (theme.key === 'daten') {
+      return `${theme.intro || ''}\n${(theme.highlights || []).map((h) => `${h.value || ''}${h.unit || ''} — ${h.label || ''}`).join('\n')}`;
+    }
+    return theme.headline || '';
+  }
+
+  aiOrbit.querySelectorAll('.ai-orbit-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      primeAudioPlayback();
+      activeAIMode = btn.dataset.mode;
+      closeOrbit();
+      runAssistForActiveSegment();
+    });
+  });
+
+  aiPill.addEventListener('submit', (e) => {
+    e.preventDefault();
+    primeAudioPlayback();
+    const msg = aiPillInput.value.trim();
+    if (!msg) return;
+    aiPillInput.value = '';
+    runChat(msg);
+  });
+
+  async function runAssistForActiveSegment() {
+    const mode = activeAIMode;
+    if (!mode) return;
+    stopSpeech();
+    chatHistory = [];
+    aiPanel.dataset.mode = 'assist';
+
+    const theme = themes[activeIdx];
+    if (!theme) {
+      aiPanelTitle.textContent = MODE_LABELS[mode] || 'Ergebnis';
+      aiPanelBody.innerHTML = '<div class="ai-error">Story wird noch geladen — bitte einen Moment Geduld.</div>';
+      aiPanelActions.innerHTML = '';
+      aiPanel.classList.add('visible');
+      return;
+    }
+
+    aiPanelTitle.textContent = MODE_LABELS[mode] || 'Ergebnis';
+    aiPanelBody.innerHTML = '<div class="ai-loading"><div class="loading-spinner sm"></div><span>Wird erstellt …</span></div>';
+    aiPanelActions.innerHTML = '';
+    playBtnEl = null;
+    stopBtnEl = null;
+    aiPanel.classList.add('visible');
+    aiFab.classList.add('thinking');
+
+    const text = extractSegmentText(theme);
+
+    try {
+      const data = await fetchAssist(text, mode, theme.label);
+      aiPanelBody.innerHTML = `<div class="ai-result">${formatResult(data, mode)}</div>`;
+      aiPanelActions.innerHTML = '';
+
+      if (mode === 'summary' || mode === 'child') {
+        const playBtn = mkAction('volume_up', 'Vorlesen', 'ai-action-play');
+        const stopBtn = mkAction('stop', 'Stop', 'ai-action-stop');
+        stopBtn.style.display = 'none';
+        playBtnEl = playBtn;
+        stopBtnEl = stopBtn;
+        playBtn.addEventListener('click', () => playText(data.result));
+        stopBtn.addEventListener('click', () => { stopSpeech(); setPlayButtonsState('idle'); });
+        aiPanelActions.append(playBtn, stopBtn);
+      }
+
+      const copyBtn = mkAction('content_copy', 'Kopieren', 'ai-action-copy');
+      copyBtn.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(data.result); } catch {}
+        copyBtn.innerHTML = '<i class="material-symbols-rounded" translate="no">check</i> Kopiert';
+        setTimeout(() => copyBtn.innerHTML = '<i class="material-symbols-rounded" translate="no">copy</i> Kopieren', 1800);
+      });
+
+      autoPlayBtnEl = buildAutoPlayButton();
+      aiPanelActions.append(autoPlayBtnEl, copyBtn);
+
+      if (autoPlayTTS && (mode === 'summary' || mode === 'child')) {
+        playText(data.result);
+      }
+    } catch (err) {
+      aiPanelBody.innerHTML = `<div class="ai-error">${escapeHtml(err.message || 'Ein Fehler ist aufgetreten.')}</div>`;
+    } finally {
+      aiFab.classList.remove('thinking');
+    }
+  }
+
+  async function runChat(message) {
+    closeOrbit();
+    const theme = themes[activeIdx];
+    if (!theme) {
+      aiPanel.dataset.mode = 'chat';
+      aiPanelTitle.textContent = 'Chat';
+      aiPanelBody.innerHTML = '<div class="ai-error">Story wird noch geladen — bitte einen Moment Geduld.</div>';
+      aiPanelActions.innerHTML = '';
+      aiPanel.classList.add('visible');
+      return;
+    }
+    const context = extractSegmentText(theme);
+    stopSpeech();
+
+    if (aiPanel.dataset.mode !== 'chat') {
+      aiPanel.dataset.mode = 'chat';
+      aiPanelTitle.textContent = 'Chat';
+      aiPanelBody.innerHTML = '<div class="ai-chat" id="aiChatLog"></div>';
+      aiPanelActions.innerHTML = '';
+      chatHistory = [];
+
+      const clearBtn = mkAction('ink_eraser', 'Chat leeren', 'ai-action-clear');
+      clearBtn.addEventListener('click', () => {
+        chatHistory = [];
+        const log = document.getElementById('aiChatLog');
+        if (log) log.innerHTML = '';
+        aiPanelActions.innerHTML = '';
+        aiPanel.dataset.mode = '';
+        aiPanel.classList.remove('visible');
+      });
+      autoPlayBtnEl = buildAutoPlayButton();
+      aiPanelActions.append(autoPlayBtnEl, clearBtn);
+    }
+
+    const log = document.getElementById('aiChatLog');
+    if (!log) return;
+
+    const userMsg = document.createElement('div');
+    userMsg.className = 'ai-chat-msg ai-chat-user';
+    userMsg.innerHTML = `<div class="ai-chat-bubble">${formatInline(message)}</div>`;
+    log.appendChild(userMsg);
+
+    const loadingMsg = document.createElement('div');
+    loadingMsg.className = 'ai-chat-msg ai-chat-assistant ai-chat-loading';
+    loadingMsg.innerHTML = '<div class="ai-chat-bubble"><div class="loading-spinner sm"></div><span>Denke nach …</span></div>';
+    log.appendChild(loadingMsg);
+
+    aiPanel.classList.add('visible');
+    aiFab.classList.add('thinking');
+    log.scrollTop = log.scrollHeight;
+
+    try {
+      const data = await fetchChat(message, context, theme.label, chatHistory);
+      loadingMsg.remove();
+      const assistantMsg = document.createElement('div');
+      assistantMsg.className = 'ai-chat-msg ai-chat-assistant';
+      assistantMsg.innerHTML = `<div class="ai-chat-bubble">${formatInline(data.result)}</div>`;
+      log.appendChild(assistantMsg);
+      chatHistory.push({ role: 'user', content: message });
+      chatHistory.push({ role: 'assistant', content: data.result });
+      log.scrollTop = log.scrollHeight;
+      if (autoPlayTTS) {
+        playText(data.result);
+      }
+    } catch (err) {
+      loadingMsg.innerHTML = `<div class="ai-chat-bubble ai-chat-error">${escapeHtml(err.message || 'Ein Fehler ist aufgetreten.')}</div>`;
+    } finally {
+      aiFab.classList.remove('thinking');
+    }
+  }
+
+  aiPanelClose.addEventListener('click', () => {
+    aiPanel.classList.remove('visible');
+    activeAIMode = null;
+    stopSpeech();
+  });
+
+  function mkAction(icon, label, cls = '') {
+    const b = document.createElement('button');
+    b.className = `ai-action ${cls}`;
+    // Accept Material Symbol names or legacy ti-* (strip prefix)
+    const name = String(icon || '').replace(/^ti-?/, '') || 'circle';
+    const map = {
+      volume: 'volume_up',
+      'volume-off': 'volume_off',
+      'player-stop': 'stop',
+      copy: 'content_copy',
+      eraser: 'ink_eraser',
+      check: 'check',
+    };
+    const sym = map[name] || name;
+    b.innerHTML = `<i class="material-symbols-rounded" translate="no">${sym}</i> ${label}`;
+    return b;
+  }
+
+  function formatInline(text) {
+    if (!text) return '';
+    let s = escapeHtml(text);
+    s = s.replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/(^|[^*\w])\*([^*\n]+?)\*(?!\*)/g, '$1<em>$2</em>');
+    s = s.replace(/`([^`\n]+?)`/g, '<code>$1</code>');
+    return s;
+  }
+
+  function renderInfobox(facts) {
+    if (!Array.isArray(facts) || !facts.length) return '<p class="ai-error">Keine Fakten verfügbar.</p>';
+    const rows = facts
+      .filter((f) => f && (f.label || f.value))
+      .map((f) => `
+        <div class="ai-infobox-row">
+          <div class="ai-infobox-label">${formatInline(f.label || '')}</div>
+          <div class="ai-infobox-value">${formatInline(f.value || '')}</div>
+        </div>`)
+      .join('');
+    return `<div class="ai-infobox">${rows}</div>`;
+  }
+
+  function formatResult(payload, mode) {
+    if (mode === 'infobox' && payload?.data?.facts) {
+      return renderInfobox(payload.data.facts);
+    }
+    const text = typeof payload === 'string' ? payload : (payload?.result || '');
+    if (mode === '5ws') {
+      const lines = text.split('\n').filter((l) => l.trim());
+      return lines.map((line) => {
+        const m = line.match(/^(Wer|Was|Wann|Wo|Warum)\??\s*(.+)/i);
+        if (m) return `<div class="ws-item"><span class="ws-label">${formatInline(m[1])}?</span><span class="ws-text">${formatInline(m[2].trim())}</span></div>`;
+        return `<p>${formatInline(line)}</p>`;
+      }).join('');
+    }
+    return text.split(/\n\s*\n/).filter((p) => p.trim()).map((p) => `<p>${formatInline(p.replace(/\n/g, ' ').trim())}</p>`).join('');
+  }
+
+  async function playText(text) {
+    if (isFetchingTTS) return;
+    stopSpeech();
+    isFetchingTTS = true;
+    setPlayButtonsState('loading');
+    aiFab.classList.add('thinking');
+    ensureAudioContext();
+    try {
+      const blob = await fetchTTS(text);
+      if (!blob || !blob.size) throw new Error('Leere TTS-Antwort');
+      if (currentAudioUrl) URL.revokeObjectURL(currentAudioUrl);
+      currentAudioUrl = URL.createObjectURL(blob);
+      const audio = new Audio(currentAudioUrl);
+      currentAudio = audio;
+      audio.onended = () => { setPlayButtonsState('idle'); aiFab.classList.remove('thinking'); };
+      audio.onerror = () => {
+        console.warn('[tts] audio element error, falling back to SpeechSynthesis');
+        fallbackSpeech(text);
+      };
+      try {
+        await audio.play();
+        setPlayButtonsState('playing');
+      } catch (playErr) {
+        console.warn('[tts] play() rejected, falling back to SpeechSynthesis:', playErr);
+        fallbackSpeech(text);
+      }
+    } catch (err) {
+      console.warn('[tts] openrouter tts failed, falling back to SpeechSynthesis:', err);
+      fallbackSpeech(text);
+    } finally {
+      isFetchingTTS = false;
+    }
+  }
+
+  function fallbackSpeech(text) {
+    if (!('speechSynthesis' in window)) {
+      setPlayButtonsState('idle');
+      aiFab.classList.remove('thinking');
+      return;
+    }
+    try {
+      stopSpeech();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'de-DE';
+      u.rate = 1.0;
+      u.pitch = 1.0;
+      const voices = window.speechSynthesis.getVoices();
+      const deVoice = voices.find((v) => /de[-_]DE/i.test(v.lang)) || voices.find((v) => /de/i.test(v.lang));
+      if (deVoice) u.voice = deVoice;
+      u.onend = () => { setPlayButtonsState('idle'); aiFab.classList.remove('thinking'); };
+      u.onerror = () => { setPlayButtonsState('idle'); aiFab.classList.remove('thinking'); };
+      currentUtterance = u;
+      setPlayButtonsState('playing');
+      window.speechSynthesis.speak(u);
+    } catch (err) {
+      console.error('[tts] speechSynthesis fallback error:', err);
+      setPlayButtonsState('idle');
+      aiFab.classList.remove('thinking');
+    }
+  }
+
+  function stopSpeech() {
+    if (currentAudio) {
+      currentAudio.pause();
+      currentAudio.currentTime = 0;
+      currentAudio = null;
+    }
+    if (currentAudioUrl) {
+      URL.revokeObjectURL(currentAudioUrl);
+      currentAudioUrl = null;
+    }
+    if ('speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch {}
+    }
+    if (currentUtterance) currentUtterance = null;
+    aiFab.classList.remove('thinking');
+  }
+
+  // ── Listen for progress events from header ──
+  document.addEventListener('nexus:progress', () => {
+    // No-op: just used to update progress internally
+  });
+
+  // ── Listen for header segment clicks (in case we wire them) ──
+  if (headerEl?.setProgress) {
+    // already wired via markExplored
+  }
+</script>
+</body>
+</html>

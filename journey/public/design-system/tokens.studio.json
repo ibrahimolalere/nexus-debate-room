@@ -1,0 +1,191 @@
+{
+  "global": {
+    "color": {
+      "brand": {
+        "accent": { "value": "#219bef", "type": "color" },
+        "accentSoft": { "value": "#6bc4f5", "type": "color" },
+        "accentDeep": { "value": "#0d7ec7", "type": "color" },
+        "pink": { "value": "#f5a3c7", "type": "color" },
+        "lavender": { "value": "#c4b5fd", "type": "color" },
+        "peach": { "value": "#ffc9a8", "type": "color" }
+      },
+      "primary": { "value": "#219bef", "type": "color" },
+      "onPrimary": { "value": "#ffffff", "type": "color" },
+      "primaryContainer": { "value": "rgba(33,155,239,0.28)", "type": "color" },
+      "onPrimaryContainer": { "value": "#d6efff", "type": "color" },
+      "secondary": { "value": "#9b8af5", "type": "color" },
+      "onSecondary": { "value": "#ffffff", "type": "color" },
+      "secondaryContainer": { "value": "rgba(155,138,245,0.28)", "type": "color" },
+      "onSecondaryContainer": { "value": "#e8e4ff", "type": "color" },
+      "tertiary": { "value": "#f472b6", "type": "color" },
+      "onTertiary": { "value": "#ffffff", "type": "color" },
+      "error": { "value": "#ff6b6b", "type": "color" },
+      "onError": { "value": "#ffffff", "type": "color" },
+      "pageBase": { "value": "#05060f", "type": "color" },
+      "onSurface": { "value": "#f4f6fb", "type": "color" },
+      "onSurfaceVariant": { "value": "#b8c0d4", "type": "color" },
+      "outline": { "value": "rgba(255,255,255,0.28)", "type": "color" },
+      "outlineVariant": { "value": "rgba(255,255,255,0.12)", "type": "color" },
+      "glass": {
+        "bg": { "value": "rgba(255,255,255,0.15)", "type": "color" },
+        "bgStrong": { "value": "rgba(255,255,255,0.24)", "type": "color" },
+        "bgSoft": { "value": "rgba(255,255,255,0.09)", "type": "color" },
+        "border": { "value": "rgba(255,255,255,0.32)", "type": "color" },
+        "borderSoft": { "value": "rgba(255,255,255,0.18)", "type": "color" }
+      },
+      "bubble": {
+        "sky": { "value": "#219bef", "type": "color", "description": "33,155,239 — politik / default" },
+        "violet": { "value": "#9b8af5", "type": "color", "description": "155,138,245 — innovation-tech" },
+        "pink": { "value": "#f472b6", "type": "color", "description": "244,114,182 — gesellschaft" },
+        "emerald": { "value": "#34d399", "type": "color", "description": "52,211,153 — wissenschaft" },
+        "amber": { "value": "#ff9e43", "type": "color", "description": "255,158,67 — wirtschaft" },
+        "cyan": { "value": "#38bdf8", "type": "color", "description": "56,189,248 — klima" },
+        "coral": { "value": "#f87171", "type": "color", "description": "248,113,113" },
+        "lavender": { "value": "#c4b5fd", "type": "color", "description": "196,181,253 — trends" },
+        "peach": { "value": "#ffc9a8", "type": "color", "description": "255,201,168 — kultur-medien" }
+      },
+      "flip": {
+        "violet": { "value": "#7B5CE5", "type": "color", "description": "Flip card accent / icon" },
+        "cyan": { "value": "#00C8FF", "type": "color", "description": "Flip hover accent" },
+        "frontBgTop": { "value": "#161232", "type": "color" },
+        "frontBgBottom": { "value": "#0a081a", "type": "color" },
+        "backBgTop": { "value": "#1c163c", "type": "color" },
+        "backBgBottom": { "value": "#0c091e", "type": "color" },
+        "borderViolet": { "value": "#7b5ce580", "type": "color" }
+      }
+    },
+    "radius": {
+      "xs": { "value": "8", "type": "borderRadius" },
+      "sm": { "value": "12", "type": "borderRadius" },
+      "md": { "value": "16", "type": "borderRadius" },
+      "lg": { "value": "20", "type": "borderRadius" },
+      "xl": { "value": "24", "type": "borderRadius" },
+      "2xl": { "value": "28", "type": "borderRadius" },
+      "3xl": { "value": "32", "type": "borderRadius" },
+      "full": { "value": "9999", "type": "borderRadius" }
+    },
+    "spacing": {
+      "1": { "value": "4", "type": "spacing" },
+      "2": { "value": "8", "type": "spacing" },
+      "3": { "value": "12", "type": "spacing" },
+      "4": { "value": "16", "type": "spacing" },
+      "5": { "value": "20", "type": "spacing" },
+      "6": { "value": "24", "type": "spacing" },
+      "8": { "value": "32", "type": "spacing" },
+      "10": { "value": "40", "type": "spacing" },
+      "12": { "value": "48", "type": "spacing" }
+    },
+    "sizing": {
+      "headerH": { "value": "52", "type": "sizing" },
+      "headerTop": { "value": "12", "type": "sizing" },
+      "maxWidth": { "value": "1360", "type": "sizing" },
+      "iconBtn": { "value": "40", "type": "sizing" }
+    },
+    "fontFamilies": {
+      "brand": { "value": "Poppins", "type": "fontFamilies" },
+      "plain": { "value": "Poppins", "type": "fontFamilies" }
+    },
+    "fontWeights": {
+      "regular": { "value": "400", "type": "fontWeights" },
+      "medium": { "value": "500", "type": "fontWeights" },
+      "semibold": { "value": "600", "type": "fontWeights" },
+      "bold": { "value": "700", "type": "fontWeights" },
+      "extrabold": { "value": "800", "type": "fontWeights" }
+    },
+    "fontSizes": {
+      "caption": { "value": "11", "type": "fontSizes" },
+      "label": { "value": "12", "type": "fontSizes" },
+      "body": { "value": "14", "type": "fontSizes" },
+      "bodyLg": { "value": "15", "type": "fontSizes" },
+      "titleSm": { "value": "16", "type": "fontSizes" },
+      "titleMd": { "value": "22", "type": "fontSizes" },
+      "display": { "value": "30", "type": "fontSizes" }
+    },
+    "lineHeights": {
+      "body": { "value": "20", "type": "lineHeights" },
+      "bodyLg": { "value": "22", "type": "lineHeights" },
+      "titleMd": { "value": "28", "type": "lineHeights" },
+      "display": { "value": "36", "type": "lineHeights" }
+    },
+    "letterSpacing": {
+      "body": { "value": "0.1", "type": "letterSpacing" },
+      "kicker": { "value": "2.5", "type": "letterSpacing" }
+    },
+    "boxShadow": {
+      "glass": {
+        "value": [
+          {
+            "x": "0",
+            "y": "10",
+            "blur": "36",
+            "spread": "0",
+            "color": "rgba(0,0,0,0.38)",
+            "type": "dropShadow"
+          },
+          {
+            "x": "0",
+            "y": "1.5",
+            "blur": "0",
+            "spread": "0",
+            "color": "rgba(255,255,255,0.26)",
+            "type": "innerShadow"
+          }
+        ],
+        "type": "boxShadow"
+      },
+      "glassLg": {
+        "value": [
+          {
+            "x": "0",
+            "y": "20",
+            "blur": "56",
+            "spread": "0",
+            "color": "rgba(0,0,0,0.5)",
+            "type": "dropShadow"
+          },
+          {
+            "x": "0",
+            "y": "1.5",
+            "blur": "0",
+            "spread": "0",
+            "color": "rgba(255,255,255,0.32)",
+            "type": "innerShadow"
+          }
+        ],
+        "type": "boxShadow"
+      },
+      "cta": {
+        "value": {
+          "x": "0",
+          "y": "10",
+          "blur": "28",
+          "spread": "0",
+          "color": "rgba(33,155,239,0.45)",
+          "type": "dropShadow"
+        },
+        "type": "boxShadow"
+      }
+    },
+    "opacity": {
+      "hover": { "value": "8%", "type": "opacity" },
+      "focus": { "value": "12%", "type": "opacity" },
+      "pressed": { "value": "12%", "type": "opacity" }
+    }
+  },
+  "light": {
+    "color": {
+      "primary": { "value": "#0284c7", "type": "color" },
+      "glass": {
+        "bg": { "value": "rgba(255,255,255,0.84)", "type": "color" },
+        "bgStrong": { "value": "rgba(255,255,255,0.94)", "type": "color" },
+        "bgSoft": { "value": "rgba(255,255,255,0.68)", "type": "color" },
+        "border": { "value": "rgba(203,213,225,0.85)", "type": "color" },
+        "borderSoft": { "value": "rgba(226,232,240,0.85)", "type": "color" }
+      }
+    }
+  },
+  "$themes": [],
+  "$metadata": {
+    "tokenSetOrder": ["global", "light"]
+  }
+}
